@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import MugCourt, { type Avatar, type Point } from "./MugCourt";
+import MugCourt, { type Point } from "./MugCourt";
+import { defaultProfile,specials,catalog,type ArcadeProfile,type ArcadeTable,type ArcadeFlight,type Special } from "../../lib/arcade";
+import { simulatePracticeFlight } from "../../lib/beerpongPractice";
+import arcadeStyles from "./arcade.module.css";
 import styles from "./raffle.module.css";
 
-type Table = { token: string; cups: number[]; hits: number; elapsed: number };
-type Flight = { frames: Point[]; score: number; bounces: number; wall_bounces?: number; hits: number };
+type Table = ArcadeTable;
+type Flight = ArcadeFlight;
 type Props = {
   initialScore: number;
+  profile?: ArcadeProfile;
+  official?: boolean;
+  activate?: (special:Special) => Promise<Table>;
   endsAt?: string;
   serverNow?: string;
   serve: () => Promise<Table>;
@@ -23,9 +29,9 @@ function shotMessage(result: Flight) {
   return "Direct în halbă! +1 punct.";
 }
 
-export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow }: Props) {
+export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow, profile=defaultProfile, official=false, activate }: Props) {
   const [table, setTable] = useState<Table | null>(null);
-  const [avatar, setAvatar] = useState<Avatar>("male");
+  const [activating,setActivating]=useState(false);
   const [angle, setAngle] = useState(45);
   const [power, setPower] = useState(65);
   const [hits, setHits] = useState(initialScore);
@@ -63,6 +69,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       setFrame(0);
       setNow(received);
       setTable(data);
+      setPower(p=>Math.min(p,data.maxPower??100));
       setHits(data.hits);
       setPhase("aim");
       locked.current = false;
@@ -97,6 +104,15 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     }
   }
 
+  async function activateSpecial(special:Special){
+    if(!activate||!table||locked.current||phase!=="aim"||performance.now()>=deadline.current)return;
+    locked.current=true;setActivating(true);setMessage("");
+    const sent=performance.now();
+    try{const data=await activate(special);if(mounted.current){const received=performance.now();clock.current=(sent+received)/2-data.elapsed*1000;setNow(received);setTable(data);setMessage(specials[special].name+" activată pentru 3 lovituri.");}}
+    catch(e){if(mounted.current)setMessage(e instanceof Error?e.message:String(e));}
+    finally{if(mounted.current)setActivating(false);locked.current=false;}
+  }
+
   useEffect(() => {
     if (phase !== "flying" && (!hits || phase === "loading" || phase === "error")) return;
     const start = performance.now();
@@ -109,7 +125,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
         setFrame(index);
         if (index === last) {
           setHits(flight.hits);
-          setMessage(shotMessage(flight));
+          setMessage(shotMessage(flight)+(flight.drop?" Specială obținută: "+specials[flight.drop].name+"!":""));
           setPhase("done");
           return;
         }
@@ -120,17 +136,21 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     return () => cancelAnimationFrame(animation);
   }, [phase, flight, hits]);
 
-  const amplitude = 14 * hits / (hits + 5);
+  const currentSpecial=table?.special??null;
+  const maxPower=table?.maxPower??100;
+  const guideCount=table?.guideCount??11;
+  const shotProfile={...profile,wood:table?.shotWood??profile.wood,rubber:table?.shotRubber??profile.rubber};
+  const amplitude = currentSpecial==="sober"?0:14 * hits / (hits + 5);
   const sway = (now - clock.current) / 1000 * (2.2 + amplitude / 8);
   const lean = amplitude * Math.sin(sway);
-  const radians = Math.min(75, Math.max(15, Math.round(angle + lean))) * Math.PI / 180;
-  const speed = 180 + 3 * Math.min(100, Math.max(10, Math.round(power + .65 * amplitude * Math.sin(sway * 1.37))));
-  const ready = phase === "aim";
+  const actualAngle=Math.min(75,Math.max(15,Math.round(angle+lean)));
+  const actualPower=Math.min(maxPower,Math.max(10,Math.round(power+.65*amplitude*Math.sin(sway*1.37))));
+  const radians=actualAngle*Math.PI/180;
+  const speed=180+3*actualPower;
+  const ready=phase==="aim"&&!activating;
   const dizziness = Math.round(100 * amplitude / 14);
-  const guide = ready ? Array.from({ length: 11 }, (_, i) => {
-    const t = i * .027;
-    return [origin[0] - speed * Math.cos(radians) * t, origin[1] - speed * Math.sin(radians) * t + 290 * t * t].join(",");
-  }).join(" ") : undefined;
+  const preview=ready&&currentSpecial==="precision"&&table?.cups[0]!==undefined?simulatePracticeFlight(table.cups[0],actualAngle,actualPower).frames:undefined;
+  const guide=preview?preview.slice(0,Math.max(2,Math.ceil(preview.length*.9))).filter((_,i)=>i%2===0).map(p=>p.join(",")).join(" "):ready?Array.from({length:guideCount},(_,i)=>{const t=i*.027;return [origin[0]-speed*Math.cos(radians)*t,origin[1]-speed*Math.sin(radians)*t+290*t*t].join(",")}).join(" "):undefined;
   const ball = flight?.frames[frame] ?? origin;
   const trail = flight?.frames.slice(Math.max(0, frame - 22), frame + 1) ?? [];
   // The ball reverses horizontally at its left limit (x=22). Show a brief impact there.
@@ -138,19 +158,11 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const release = phase === "flying" && frame < 22 ? Math.sin(Math.PI * frame / 22) : 0;
 
   return <div className={styles.game}>
-    <h3>Țintește halba</h3>
-    <p>Reglează unghiul și intensitatea, apoi urmărește linia punctată pentru a alege momentul lansării. Poți folosi masa și peretele din stânga pentru ricoșeu.</p>
-    <fieldset>
-      <legend>Personaj</legend>
-      {(["male", "female"] as const).map(value =>
-        <label key={value}><input type="radio" name="personaj" checked={avatar === value}
-          disabled={phase === "flying" || phase === "sending"} onChange={() => setAvatar(value)}/>
-          {value === "male" ? "Bărbat" : "Fată"}
-        </label>
-      )}
-    </fieldset>
+    <h3>Țintește halba cu paleta</h3>
+    <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
+    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>{catalog.find(i=>i.id===shotProfile.rubber)?.name??"Fețe Standard"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă echipamentul</a></div>
     <div className={styles.court}>
-      <MugCourt avatar={avatar} hits={hits} lean={lean} release={release} mug={table?.cups[0]}
+      <MugCourt profile={shotProfile} precision={currentSpecial==="precision"} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
         ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}
         landed={(phase === "done" || phase === "loading") && Boolean(flight?.score)}/>
       <div className={styles.hud}>
@@ -163,16 +175,17 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
         </div>
         <button className={styles.throwButton} type="button"
           disabled={!ready && phase !== "error"}
-          aria-label={phase === "error" ? "Reîncearcă pregătirea mingii" : "Aruncă mingea"}
+          aria-label={phase === "error" ? "Reîncearcă pregătirea mingii" : "Lovește mingea"}
           onClick={phase === "error" ? () => { setMessage(""); setRound(r => r + 1); } : launch}>
-          {phase === "error" ? "Reîncearcă" : "Aruncă"}
+          {phase === "error" ? "Reîncearcă" : "Lovește"}
         </button>
       </div>
     </div>
     <p role="status" className={styles.feedback}>{message}</p>
+    {activate&&<div className={arcadeStyles.specialBar}><strong>Speciale {official?"· concurs ("+(table?.used??0)+"/3 folosite)":"· test gratuit"}</strong><p>{official?"O activare consumă speciala. Fiecare tip este utilizabil o singură dată pe ediție.":"Testează specialele obținute fără să le consumi pentru concurs."}</p>{currentSpecial&&<div className={arcadeStyles.active}>{specials[currentSpecial].icon} {specials[currentSpecial].name} · {table?.remaining??0} lovituri rămase</div>}<div className={arcadeStyles.specialGrid}>{(Object.keys(specials) as Special[]).map(id=>{const used=official&&(table?.usedTypes??[]).includes(id);return <div key={id} className={arcadeStyles.special}><b>{specials[id].icon} {specials[id].name} · {profile.specials[id]}</b><p>{specials[id].description}</p><button type="button" disabled={!ready||!!currentSpecial||!profile.specials[id]||used||(official&&(table?.used??0)>=3)} onClick={()=>void activateSpecial(id)}>{used?"Folosită":profile.specials[id]?"Activează":"De obținut"}</button></div>})}</div></div>}
     <div className={styles.dates}>
       <label>Unghi · {angle}°<input type="range" min="15" max="75" value={angle} disabled={!ready} onChange={e => setAngle(Number(e.target.value))}/></label>
-      <label>Intensitate · {power}%<input type="range" min="10" max="100" value={power} disabled={!ready} onChange={e => setPower(Number(e.target.value))}/></label>
+      <label>Intensitate · {power}%<input type="range" min="10" max={maxPower} value={power} disabled={!ready} onChange={e => setPower(Number(e.target.value))}/></label>
     </div>
   </div>;
 }

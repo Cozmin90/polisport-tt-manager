@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { categoryLabels, dateLabel, play, readEdition, roleLabels, serialLabel, type EventView } from "../../lib/beerPong";
 import TargetGame from "./TargetGame";
+import type {ArcadeProfile,ArcadeTable,ArcadeFlight,Special} from "../../lib/arcade";
 import { downloadVoucher } from "./voucher";
 import styles from "./raffle.module.css";
 
-type Props = { id: string; signedIn: boolean; onClose: () => void };
-export default function Competition({ id, signedIn, onClose }: Props) {
+type Props = { id: string; signedIn: boolean; onClose: () => void; profile:ArcadeProfile; onProfile:(p:ArcadeProfile)=>void };
+export default function Competition({ id, signedIn, onClose, profile, onProfile }: Props) {
   const [view, setView] = useState<EventView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,15 +88,18 @@ export default function Competition({ id, signedIn, onClose }: Props) {
         {eligibility.eligible ? <button disabled={busy} onClick={() => join(false)}>Înscrie-mă în competiție</button> :
           <div className={styles.notice}>
             <strong>Poți juca în afara concursului</strong>
-            <p>{eligibility.reason} În demo ai scor personal și poți încerca toate aruncările. Clasamentul și premiile sunt rezervate participanților oficiali.</p>
+            <p>{eligibility.reason} În demo ai scor personal, câștigi puncte Arcade și testezi specialele fără consum. Clasamentul și premiile sunt rezervate participanților oficiali.</p>
             {!demo && <button disabled={busy} onClick={() => join(true)}>Joacă demo</button>}
           </div>}
       </>}
       {open && signedIn && (official || demo) && <>
         {demo && <p className={styles.demoLabel}>Demo · Scor personal</p>}
-        <TargetGame key={demo ? "demo" : "official"} endsAt={event.ends} serverNow={view.now}
+        <p>{demo?"Testează avantajele Arcade fără să consumi specialele.":"Echipamentul câștigat în demo este activ. Poți folosi maximum 3 speciale, o dată fiecare tip, în această ediție."}</p>
+        <TargetGame key={demo ? "demo" : "official"} endsAt={event.ends} serverNow={view.now} profile={profile} official={official}
           initialScore={demo ? (view.demo_points ?? 0) : (mine?.points ?? 0)}
-          serve={() => play("cups", { id, demo })} finish={(token, angle, power) => play("throw", { id, demo, token, angle, power })}/>
+          serve={async()=>{const result=await play<ArcadeTable>("cups",{id,demo});if(result.profile)onProfile(result.profile);return result}}
+          finish={async(token,angle,power)=>{const result=await play<ArcadeFlight>("throw",{id,demo,token,angle,power});if(result.profile)onProfile(result.profile);return result}}
+          activate={async(special:Special)=>{const result=await play<ArcadeTable>("activate",{id,demo,special});if(result.profile)onProfile(result.profile);return result}}/>
         {official && mine && <p>Locul tău în clasament este <strong>{mine.rank}</strong>.</p>}
       </>}
       {mine?.voucher && <div className={styles.winner}>

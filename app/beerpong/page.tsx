@@ -7,6 +7,8 @@ import { byNextStart, categoryLabels, dateLabel, editionUrl, listEditions, type 
 import { supabase } from "../../lib/supabaseClient";
 import Competition from "./Competition";
 import PracticeMode from "./PracticeMode";
+import ArcadeStudio from "./ArcadeStudio";
+import {arcade,defaultProfile,localAvatar,type ArcadeProfile} from "../../lib/arcade";
 import BeerPongArtwork from "../../components/BeerPongArtwork";
 import EditionForm from "./EditionForm";
 import styles from "./raffle.module.css";
@@ -37,6 +39,9 @@ function CompetitionHub() {
   const [items, setItems] = useState<ListedEdition[] | null>(null);
   const [uid, setUid] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [arcadeState,setArcadeState]=useState<{owner:string|null;profile:ArcadeProfile}|null>(null);
+  const [arcadeError,setArcadeError]=useState("");
+  const [arcadeReload,setArcadeReload]=useState(0);
   const [admin, setAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +54,9 @@ function CompetitionHub() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(()=>{if(!authReady)return;let active=true;setArcadeState(null);setArcadeError("");if(!uid){setArcadeState({owner:null,profile:{...defaultProfile,avatar:localAvatar()}})}else void arcade<ArcadeProfile>("view").then(profile=>{if(active)setArcadeState({owner:uid,profile})}).catch(e=>{if(active)setArcadeError(e instanceof Error?e.message:String(e))});return()=>{active=false}},[uid,authReady,arcadeReload]);
+  const profile=arcadeState?.owner===uid?arcadeState?.profile:null;
+  const updateProfile=useCallback((profile:ArcadeProfile)=>setArcadeState({owner:uid,profile}),[uid]);
   useEffect(() => {
     let active = true;
     setAdmin(false);
@@ -95,12 +103,13 @@ function CompetitionHub() {
         </div>
         <span className={styles.heroKicker}>POLISPORT · COMPETIȚIE INTERACTIVĂ</span>
         <h1>Competiție <span>BeerPong</span></h1>
-        <p className={styles.heroSubtitle}>Țintește halba, aruncă mingea și transformă fiecare reușită într-un punct. Joacă, concurează și urmărește clasamentul live!</p>
+        <p className={styles.heroSubtitle}>Țintește halba, lovește mingea cu paleta și câștigă puncte Arcade în demo. Personalizează avatarul, deblochează echipamente și concurează pentru vouchere!</p>
         <div className={styles.heroHighlights}>
-          <span>◎ Țintește</span><span>◉ Aruncă</span><span>★ Câștigă puncte</span>
+          <span>◎ Țintește</span><span>🏓 Lovește</span><span>★ Câștigă puncte</span>
         </div>
         <div className={styles.heroActions}>
           <a href="#demo" className={styles.heroPrimary}>Joacă demo gratuit <span aria-hidden="true">↘</span></a>
+          <a href="#arcade" className={styles.heroSecondary}>Avatar & magazin</a>
           <a href="#editii" className={styles.heroSecondary}>Competiții și clasamente</a>
         </div>
       </div>
@@ -112,14 +121,15 @@ function CompetitionHub() {
     {admin && <div className={styles.manage}><button type="button" aria-expanded={editing}
       onClick={() => setEditing(!editing)}>{editing ? "Închide formularul" : "Creează competiție"}</button></div>}
     {editing && admin && <EditionForm onPublish={published}/>}
-    <PracticeMode/>
+    {arcadeError&&<p role="alert">Profil Arcade: {arcadeError} <button type="button" onClick={()=>setArcadeReload(n=>n+1)}>Reîncearcă</button></p>}
+    {authReady&&profile?<><ArcadeStudio key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/><PracticeMode key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/></>:!arcadeError&&<p role="status">Se încarcă profilul Arcade…</p>}
     {error && <p role="alert">{error} <button type="button" onClick={refetch}>Reîncearcă</button></p>}
     {items === null && !error && <p role="status">Se încarcă edițiile…</p>}
     {items && <section id="editii" className={styles.editionSection}><h2>Competiții în desfășurare și programate</h2>
       {current.length ? <EditionLinks items={current}/> : <p>Momentan nu este programată nicio competiție BeerPong.</p>}
     </section>}
     <div id="editie" className={styles.anchor}>
-      {valid && authReady && <Competition key={selected + (uid ?? "public")} id={selected} signedIn={!!uid} onClose={refetch}/>}
+      {valid && authReady && <Competition key={selected + (uid ?? "public")} id={selected} signedIn={!!uid} onClose={refetch} profile={profile??defaultProfile} onProfile={updateProfile}/>}
       {requested && !valid && <p role="alert">Linkul ediției este incorect. <Link href="/beerpong">Vezi lista edițiilor.</Link></p>}
     </div>
     <section id="istoric" className={styles.anchor}><h2>Istoric BeerPong</h2>
