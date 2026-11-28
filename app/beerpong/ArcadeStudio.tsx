@@ -9,7 +9,8 @@ const colors=[["black","Negru"],["brown","Șaten"],["blond","Blond"],["red","Ro�
 function Field({label,value,options,change}:{label:string;value:string;options:string[][];change:(v:string)=>void}){return <label>{label}<select value={value} onChange={e=>change(e.target.value)}>{options.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
 export default function ArcadeStudio({profile,signedIn,onProfile}:{profile:ArcadeProfile;signedIn:boolean;onProfile:(p:ArcadeProfile)=>void}){
  const [tab,setTab]=useState<"avatar"|"shop"|"specials">("avatar"),[draft,setDraft]=useState(profile.avatar),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- useEffect(()=>setDraft(profile.avatar),[profile.avatar]);
+ const avatarKey=JSON.stringify(profile.avatar);
+ useEffect(()=>setDraft(JSON.parse(avatarKey) as AvatarConfig),[avatarKey]);
  function edit<K extends keyof AvatarConfig>(k:K,v:AvatarConfig[K]){setDraft(a=>({...a,[k]:v,...(k==="sex"&&v==="female"?{beard:"none" as const}:{})}))}
  async function mutate(action:string,payload:Record<string,unknown>,message:string){if(busy)return;setBusy(true);setError("");setMessage("");try{const p=await arcade<ArcadeProfile>(action,payload);onProfile(p);setMessage(message)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  function save(){if(!signedIn){try{localStorage.setItem("polisport-guest-avatar",JSON.stringify(draft));onProfile({...profile,avatar:draft});setMessage("Avatar salvat în acest browser.")}catch{setError("Nu s-a putut salva avatarul.")}}else void mutate("avatar",{avatar:draft},"Avatar salvat în cont.")}
