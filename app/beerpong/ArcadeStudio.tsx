@@ -1,15 +1,16 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import ArcadeAvatar from "../../components/ArcadeAvatar";
+import Avatar3D from "../../components/Avatar3D";
 import {arcade,catalog,specials,type ArcadeProfile,type AvatarConfig,type Special} from "../../lib/arcade";
 import styles from "./arcade.module.css";
-const hairOptions=[["short","Scurt"],["long","Lung"],["curly","Creț"],["bun","Prins"],["bald","Ras"]];
+const hairOptions=[["short","Scurt"],["long","Lung"],["curly","Creț"],["bun","Prins în coadă"],["bald","Ras"]];
 const colors=[["black","Negru","#282732"],["brown","Șaten","#69412b"],["blond","Blond","#d9ae61"],["red","Roșcat","#9d442d"],["silver","Argintiu","#a9adb9"]] as const;
 function Field({label,value,options,change}:{label:string;value:string;options:string[][];change:(v:string)=>void}){return <label>{label}<select value={value} onChange={e=>change(e.target.value)}>{options.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
 export default function ArcadeStudio({profile,signedIn,onProfile}:{profile:ArcadeProfile;signedIn:boolean;onProfile:(p:ArcadeProfile)=>void}){
  const [tab,setTab]=useState<"avatar"|"shop"|"specials">("avatar"),[draft,setDraft]=useState(profile.avatar),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const [fullBody,setFullBody]=useState(false);
+ const [rotation,setRotation]=useState(15);
  const avatarKey=JSON.stringify(profile.avatar);
  useEffect(()=>setDraft(JSON.parse(avatarKey) as AvatarConfig),[avatarKey]);
  function edit<K extends keyof AvatarConfig>(k:K,v:AvatarConfig[K]){setDraft(a=>({...a,[k]:v,...(k==="sex"&&v==="female"?{beard:"none" as const}:{})}))}
@@ -21,7 +22,7 @@ export default function ArcadeStudio({profile,signedIn,onProfile}:{profile:Arcad
  {!signedIn&&<p className={styles.details}>Poți personaliza avatarul local. <Link href="/login?mode=login&beerpong=1">Intră în cont</Link> pentru puncte, echipamente și speciale salvate.</p>}
  <div className={styles.tabs}>{([["avatar","Avatar"],["shop","Magazin & inventar"],["specials","Speciale "+count+"/3"]] as const).map(([v,label])=><button type="button" aria-pressed={tab===v} key={v} onClick={()=>{setTab(v);setMessage("");setError("")}}>{label}</button>)}</div>
  {error&&<p role="alert" className={styles.error}>{error}</p>}{message&&<p role="status" className={styles.success}>{message}</p>}
- {tab==="avatar"&&<div className={styles.editor}><div className={styles.portrait}><div className={styles.portraitHeader}><span>POLISPORT<br/>ARCADE</span><small>SOCIAL MODERN</small></div><div className={styles.avatarStage}><ArcadeAvatar profile={{...profile,avatar:draft}} fullBody={fullBody}/></div><div className={styles.portraitFooter}><div><strong>Avatarul tău</strong><small>Previzualizare live · echipament actual</small></div><button type="button" className={styles.viewToggle} aria-pressed={fullBody} onClick={()=>setFullBody(v=>!v)}>{fullBody?"Portret":"Corp întreg"}</button></div></div><div className={styles.fields}>
+ {tab==="avatar"&&<div className={styles.editor}><div className={styles.portrait}><div className={styles.portraitHeader}><span>POLISPORT<br/>ARCADE</span><small>SOCIAL MODERN · 3D</small></div><div className={styles.avatarStage}><Avatar3D profile={{...profile,avatar:draft}} fullBody={fullBody} rotation={rotation}/></div><div className={styles.avatarRotation}><label>Rotire 3D <span>{rotation}°</span><input aria-label="Rotire avatar 3D" type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(Number(e.target.value))}/></label></div><div className={styles.portraitFooter}><div><strong>Avatarul tău</strong><small>Previzualizare live · echipament actual</small></div><button type="button" className={styles.viewToggle} aria-pressed={fullBody} onClick={()=>setFullBody(v=>!v)}>{fullBody?"Portret":"Corp întreg"}</button></div></div><div className={styles.fields}>
  <Field label="Personaj" value={draft.sex} options={[["male","Băiat"],["female","Fată"]]} change={v=>edit("sex",v as AvatarConfig["sex"])}/>
  <Field label="Tipul părului" value={draft.hair} options={hairOptions} change={v=>edit("hair",v as AvatarConfig["hair"])}/>
  <div className={styles.colorField}><span id="arcade-hair-color">Culoarea părului · {colors.find(([id])=>id===draft.hairColor)?.[1]}</span><div className={styles.swatches} role="group" aria-labelledby="arcade-hair-color">{colors.map(([id,name,color])=><button type="button" key={id} aria-label={name} title={name} aria-pressed={draft.hairColor===id} className={styles.swatch} onClick={()=>edit("hairColor",id)}><span style={{background:color}}/></button>)}</div></div>

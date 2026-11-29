@@ -25,3 +25,17 @@
 .editorActions button{min-height:44px;flex:1 1 150px}
 .studio .resetAvatar{background:#eef4f0!important;border:1px solid #cbdcd1!important;color:#285d45!important}
 @media(max-width:600px){.editor{grid-template-columns:1fr}.portrait{min-height:0}.avatarStage{height:265px}.portraitHeader{padding:12px 12px 0}.portraitFooter{padding:10px 12px}.fields{gap:12px 9px}.swatches{gap:7px}.editorActions{margin-top:0}.editorActions button{flex-basis:120px}}
+
+/* WebGL actor composited between the existing room and tabletop layers. */
+.gameScene{position:relative;width:100%;aspect-ratio:2/1;overflow:hidden;isolation:isolate}
+.gameScene>svg{width:100%;height:100%;display:block}
+.gameActor{position:absolute;left:69.117647%;top:19.411765%;width:30.882353%;height:80.588235%;pointer-events:none;z-index:1}
+.gameForeground{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;z-index:2}
+.gameAvatarNotice{position:absolute;bottom:.4rem;right:.4rem;font-size:clamp(.45rem,1.1vw,.68rem);color:#fff;background:#173c36c9;padding:.2rem .4rem;border-radius:.3rem;z-index:3;pointer-events:none}
+.avatarStage{height:clamp(265px,42vw,390px);min-height:265px}
+.avatarStage>div{flex:1;align-self:stretch}
+.avatarRotation{padding:5px 15px 11px;background:#10292d80;color:#d9ebe3}
+.avatarRotation label{display:flex;align-items:center;gap:8px;font-size:.73rem;font-weight:650;flex-wrap:wrap}
+.avatarRotation label span{margin-left:auto;font-variant-numeric:tabular-nums}
+.avatarRotation input{width:100%;min-height:24px;accent-color:#bdeacb}
+@media(max-width:600px){.avatarStage{height:300px;min-height:300px}.avatarRotation{padding:5px 12px 9px}}

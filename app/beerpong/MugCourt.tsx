@@ -1,4 +1,7 @@
-import { memo } from "react";
+"use client";
+import { memo,useState } from "react";
+import Avatar3D,{type Avatar3DStatus} from "../../components/Avatar3D";
+import arcadeStyles from "./arcade.module.css";
 import { AvatarSprite } from "../../components/ArcadeAvatar";
 import { defaultProfile,type ArcadeProfile } from "../../lib/arcade";
 
@@ -41,7 +44,8 @@ function BeerMug({ x }: { x: number }) {
 }
 
 export default function MugCourt({ profile=defaultProfile, precision, hits, lean, release, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
-  return <svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
+  const [avatarStatus,setAvatarStatus]=useState<Avatar3DStatus>("loading");
+  return <div className={arcadeStyles.gameScene}><svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-wall-shadow"><stop stopColor="#33271c" stopOpacity=".3"/><stop offset="1" stopColor="#49392b" stopOpacity="0"/></linearGradient>
       <pattern id="mug-masonry" width="16" height="48" patternUnits="userSpaceOnUse">
@@ -58,7 +62,10 @@ export default function MugCourt({ profile=defaultProfile, precision, hits, lean
       </filter>
     </defs>
     <Room/>
-    <g transform="translate(553.25 251.65) scale(1.05)"><AvatarSprite profile={profile} sick={hits>5} lean={lean} release={release}/></g>
+    {avatarStatus==="error"&&<g transform="translate(553.25 251.65) scale(1.05)"><AvatarSprite profile={profile} sick={hits>5} lean={lean} release={release}/></g>}
+    </svg>
+    <div className={arcadeStyles.gameActor}><Avatar3D mode="game" profile={profile} lean={lean} release={release} sick={hits>5} onStatus={setAvatarStatus}/></div>
+    <svg viewBox="0 0 680 340" aria-hidden="true" className={arcadeStyles.gameForeground}>
     <g>
       <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
       <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>
@@ -71,5 +78,5 @@ export default function MugCourt({ profile=defaultProfile, precision, hits, lean
     {guide && <polyline fill="none" stroke={precision?"#137a54":"#514332"} opacity=".9" points={guide} strokeWidth={precision?"2.5":"1.8"} strokeDasharray="3 5" strokeLinecap="round"/>}
     {trail.length > 1 && <polyline fill="none" points={trail.map(p=>p.join(",")).join(" ")} stroke="#fff4d1" opacity=".75" strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
     <circle cx={ball[0]} cy={ball[1]} r="6" fill="url(#mug-ball)" stroke="#795015" strokeWidth=".85" opacity={landed ? .6 : 1}/>
-  </svg>;
+  </svg>{avatarStatus==="loading"&&<span className={arcadeStyles.gameAvatarNotice}>Avatar 3D…</span>}{avatarStatus==="error"&&<span className={arcadeStyles.gameAvatarNotice}>Mod 2D · WebGL indisponibil</span>}</div>;
 }
