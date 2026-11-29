@@ -329,15 +329,15 @@ export function createAvatarScene(host,mode,onStatus){
   camera.updateProjectionMatrix();projectionDirty=false;
  }
  function draw(){
-  raf=0;if(disposed||!model||!state)return;
+  raf=0;if(disposed||!model||!state)return false;
   try{
    if(projectionDirty)configureCamera();
    const anchor=pose(model,mode,state);
    if(mode==="game"&&baseAnchor&&!(state.release>0)){
     model.group.position.x+=baseAnchor.x-anchor.x;model.group.position.y+=baseAnchor.y-anchor.y;
    }
-   renderer.render(scene,camera);
-  }catch(e){onStatus("error",String(e));}
+   renderer.render(scene,camera);return true;
+  }catch(e){onStatus("error",String(e));return false;}
  }
  function queue(){if(!disposed&&!raf)raf=requestAnimationFrame(draw)}
  function setModel(profile,key){
@@ -346,8 +346,8 @@ export function createAvatarScene(host,mode,onStatus){
    if(disposed||current!==generation){dispose(next.group);return}
    if(model){scene.remove(model.group);dispose(model.group)}
    model=next;scene.add(model.group);loadedKey=key;projectionDirty=true;
-   applyCosmetics(model,state.profile,!!state.sick);configureCamera();draw();onStatus("ready","");
-  }).catch(e=>{if(!disposed&&current===generation){requestedKey="";onStatus("error",e instanceof Error?e.message:String(e))}});
+   applyCosmetics(model,state.profile,!!state.sick);configureCamera();if(draw())onStatus("ready","");
+  }).catch(e=>{if(!disposed&&current===generation){onStatus("error",e instanceof Error?e.message:String(e))}});
  }
  const observer=new ResizeObserver(resize);observer.observe(host);resize();
  const lost=(event)=>{event.preventDefault();onStatus("error","Contextul WebGL nu mai este disponibil.")};
@@ -368,4 +368,36 @@ export function createAvatarScene(host,mode,onStatus){
    environment.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
   }
  };
+}
+
+
+// CPU-only integration check against the actual downloaded GLB assets. No
+// replacement geometry is used; only texture pixel decoding is stubbed by Node.
+export async function verifyAvatarModel(profile){
+ const model=await makeModel(profile);
+ try{
+  const {group,bones,headInfo,paddle}=model;
+  const height=headInfo.box.max.y,headSize=headInfo.box.getSize(new T.Vector3());
+  if(!(height>1.3&&height<2.1&&headSize.x>.09&&headSize.x<.34&&headSize.y>.12&&headSize.y<.36))throw Error("Unexpected anatomical bounds: "+JSON.stringify({height,headSize}));
+  const state={profile,rotation:0,lean:0,release:0};
+  const start=pose(model,"game",state).clone();
+  const follow=pose(model,"game",{...state,release:1}).clone();
+  if(![...start.toArray(),...follow.toArray()].every(Number.isFinite)||start.distanceTo(follow)<.012)throw Error("Invalid paddle animation");
+  let skins=0,faces=0,gender=0;
+  group.traverse(o=>{
+   if(!o.isSkinnedMesh)return;
+   skins++;
+   if(o.skeleton.bones.length!==53)throw Error("Unexpected bone count");
+   const index=o.morphTargetDictionary?.gender_female;
+   if(index!==undefined){gender++;if(o.morphTargetInfluences[index]!==Number(profile.avatar.sex==="female"))throw Error("Morph mismatch")}
+   o.skeleton.update();
+   const v=o.getVertexPosition(0,new T.Vector3());
+   if(!v.toArray().every(Number.isFinite))throw Error("Invalid skinned position");
+   faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+  });
+  if(skins<6||gender<3||faces<1000||model.glasses.visible!==profile.glasses||model.cap.visible!==profile.cap||!paddle.parent)throw Error("Incomplete avatar assembly");
+  applyCosmetics(model,{...profile,glasses:!profile.glasses,cap:!profile.cap},true);
+  if(model.glasses.visible===profile.glasses||model.cap.visible===profile.cap)throw Error("Accessory switch failed");
+  return {sex:profile.avatar.sex,hair:profile.avatar.hair,clothes:profile.clothes,bones:bones.size,meshes:skins,faces:Math.round(faces),genderMorphs:gender,height:Number(height.toFixed(3)),paddleTravel:Number(start.distanceTo(follow).toFixed(3))};
+ }finally{dispose(model.group)}
 }

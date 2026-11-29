@@ -1,0 +1,24 @@
+import {readFile} from "node:fs/promises";
+import {join} from "node:path";
+// GLTFLoader reads real mesh buffers, skin weights and morph targets. Node lacks
+// browser image decoding, so provide a 1px image object only for texture tests.
+globalThis.self=globalThis;
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constructor(type,init={}){super(type);Object.assign(this,init)}};
+const nativeFetch=globalThis.fetch;
+globalThis.fetch=(input,init)=>{
+ const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+ if(url.startsWith("/arcade3d/v1/"))return readFile(join("public",url)).then(b=>new Response(b));
+ return nativeFetch(input,init);
+};
+const {verifyAvatarModel}=await import("../components/arcade3d/engine.js");
+const base={coins:0,earned:0,inventory:[],wood:"classic",rubber:"standard",clothes:"shirt",glasses:false,cap:false,specials:{freeze:0,sober:0,precision:0},active_special:null,remaining:0,hits:0,avatar:{sex:"male",hair:"short",hairColor:"brown",beard:"stubble",skin:"medium"}};
+const variants=[
+ base,
+ {...base,clothes:"hoodie",glasses:true,cap:true,wood:"speed",avatar:{...base.avatar,sex:"female",hair:"long",hairColor:"blond",beard:"none",skin:"light"}},
+ {...base,clothes:"jersey",cap:true,avatar:{...base.avatar,hair:"curly",hairColor:"black",skin:"dark",beard:"full"}},
+ {...base,avatar:{...base.avatar,sex:"female",hair:"bun",beard:"none"}},
+ {...base,avatar:{...base.avatar,hair:"bald",beard:"full"}}
+];
+for(const profile of variants)console.log("[arcade3d smoke]",JSON.stringify(await verifyAvatarModel(profile)));
+console.log("[arcade3d smoke] PASS: actual GLB meshes, 53-joint rigs, morphs, clothing masks, accessories, and paddle motion.");
