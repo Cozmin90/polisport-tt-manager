@@ -58,7 +58,7 @@ export default function MugCourt({ profile=defaultProfile, precision, hits, lean
       </filter>
     </defs>
     <Room/>
-    <g transform="translate(553 252) scale(1.05)"><AvatarSprite profile={profile} sick={hits>5} lean={lean} release={release}/></g>
+    <g transform="translate(553.25 251.65) scale(1.05)"><AvatarSprite profile={profile} sick={hits>5} lean={lean} release={release}/></g>
     <g>
       <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
       <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>
