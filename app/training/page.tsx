@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import styles from "./training.module.css";
 import { TrainingInbox } from "../../components/TrainingNotifications";
+import { downloadTrainingVoucher, type TrainingVoucherImage } from "./voucherDownload";
 
 type Slot = {id:string; starts:string; ends:string; coach:string; location:string; notes:string; kind:"individual"|"group"; capacity:number; accepts_vouchers:boolean; reserved_vouchers:number; approval:boolean; cancelled:boolean; free:number; standard_free:number; pending:number};
 type Booking = {id:string; slot_id:string; status:string; name:string|null; voucher_serial:string|null; voucher_source:string|null; mine:boolean};
@@ -93,6 +94,40 @@ function IssueForm({run,busy}:{run:Run;busy:boolean}){
   <small>La voucherele cadou, codul unic de revendicare va fi afișat în lista voucherelor emise. Acesta este diferit de numărul voucherului.</small>
  </form>;
 }
+function IssuedVoucherRow({voucher}:{voucher:Issued}){
+ const [saving,setSaving]=useState(false);
+ const [downloadError,setDownloadError]=useState("");
+ async function handleDownload(){
+  if(saving)return;
+  setSaving(true);
+  setDownloadError("");
+  try{
+   const {data,error}=await supabase.rpc("training_voucher_download_info",{p_serial:voucher.serial});
+   if(error)throw new Error(error.message);
+   if(!data || typeof (data as TrainingVoucherImage).serial!=="string"){
+    throw new Error("Voucherul nu a putut fi încărcat.");
+   }
+   await downloadTrainingVoucher(data as TrainingVoucherImage);
+  }catch(e){setDownloadError(e instanceof Error?e.message:String(e));}
+  finally{setSaving(false);}
+ }
+ return <article className={styles.voucherBooking}>
+  <div className={styles.issuedVoucherInfo}>
+   <strong>🎟 Voucher nr. {voucher.serial}</strong>
+   <p className={styles.meta}>{sources[voucher.source]} · {voucher.state==="USED"?"Utilizat":voucher.source==="admin"?"Atribuit direct unui jucător":voucher.claimed?"Revendicat":"Nerevendicat"}</p>
+   {voucher.code&&<><small>Cod privat de transmis beneficiarului</small><code className={styles.code}>{voucher.code}</code></>}
+   {voucher.source==="admin"&&<small>Voucher nominal: este deja în contul beneficiarului și nu necesită cod de revendicare.</small>}
+   {downloadError&&<p role="alert" className={styles.downloadError}>{downloadError}</p>}
+  </div>
+  <div className={styles.issuedVoucherActions}>
+   <Status value={voucher.state}/>
+   <button type="button" disabled={saving} onClick={()=>void handleDownload()}>
+    {saving?"Se creează imaginea…":voucher.state==="USED"?"Descarcă dovada (PNG)":"Descarcă voucher (PNG)"}
+   </button>
+  </div>
+ </article>;
+}
+
 function ReserveForm({slot,vouchers,run,busy}:{slot:Slot;vouchers:Voucher[];run:Run;busy:boolean}){
  const [method,setMethod]=useState("standard"),[selected,setSelected]=useState(""),[code,setCode]=useState("");
  const available=vouchers.filter(v=>v.state==="AVAILABLE");
@@ -174,7 +209,7 @@ export default function Training(){
       <AdminSlotList slots={pastAdminSlots} bookings={view.bookings} busy={busy} run={run}/>}
    </div>
   </details>
-  <h3>Vouchere emise manual</h3><div className={styles.list}>{view.issued.length===0?<p>Nu ai emis încă vouchere manual.</p>:view.issued.map((v,i)=><article key={i} className={styles.voucherBooking}><div><strong>🎟 {v.serial}</strong><p className={styles.meta}>{sources[v.source]} · {v.claimed?"Atribuit":"Nerevendicat"}</p>{v.code&&<><small>Cod privat de transmis beneficiarului</small><code className={styles.code}>{v.code}</code></>}</div><Status value={v.state}/></article>)}</div></section>}
+  <h3>Vouchere emise manual</h3><p className={styles.meta}>Descarcă fiecare voucher ca imagine PNG, gata de transmis pe WhatsApp. Voucherele atribuite direct sunt nominale, iar cele cadou nerevendicate includ codul unic.</p><div className={styles.list}>{view.issued.length===0?<p>Nu ai emis încă vouchere manual.</p>:view.issued.map((v,i)=><IssuedVoucherRow key={v.serial+"-"+i} voucher={v}/>)}</div></section>}
  </>}
  </main>;
 }
