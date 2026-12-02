@@ -5,9 +5,12 @@ import {join} from "node:path";
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
 if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constructor(type,init={}){super(type);Object.assign(this,init)}};
+const NativeRequest=globalThis.Request;
+globalThis.Request=class extends NativeRequest{constructor(input,init){super(typeof input==='string'&&input.startsWith('/')?'http://arcade.test'+input:input,init)}};
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=(input,init)=>{
- const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+ const raw=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+ const url=raw.startsWith("http://arcade.test/")?new URL(raw).pathname:raw;
  if(url.startsWith("/arcade3d/v1/")||url.startsWith("/arcade3d/quaternius-v1/"))return readFile(join("public",url)).then(b=>new Response(b));
  return nativeFetch(input,init);
 };
