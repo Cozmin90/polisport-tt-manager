@@ -6,7 +6,8 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 const BASE="/arcade3d/v1/";
 const HAIR={short:"short02",long:"long01",curly:"afro01",bun:"ponytail01",bald:null};
 const HAIR_COLORS={black:"#28242a",brown:"#67432c",blond:"#cba66a",red:"#a24e35",silver:"#c4c6cf"};
-const SKIN_COLORS={light:"#fff0e4",medium:"#c6a188",dark:"#916b55"};
+const SKIN_COLORS={light:"#fff4eb",medium:"#dfb59d",dark:"#ac816b"};
+const SOCIAL_HEAD_SCALE=1.13;
 const rawCache=new Map();
 const loader=new GLTFLoader();
 function raw(file){
@@ -256,6 +257,9 @@ async function makeModel(profile){
   for(const m of skin)hideCovered(m,mask);
   const glasses=makeGlasses(headInfo),cap=makeCap(headInfo,profile.avatar.hair);
   group.add(glasses,cap);group.updateMatrixWorld(true);head.attach(glasses);head.attach(cap);
+  // Enlarge the entire rigged head (including hair and fitted accessories),
+  // not individual disconnected facial meshes. Skin weights blend at the neck.
+  head.scale.multiplyScalar(SOCIAL_HEAD_SCALE);group.updateMatrixWorld(true);
   const paddle=makePaddle();group.add(paddle);
   const model={group,bones,rest,paddle,skin,headInfo,glasses,cap,body,top:parts[0],hair:hair?parts[3]:null,cosmeticsKey:"",sick:false};
   applyCosmetics(model,profile,false);
@@ -276,10 +280,10 @@ function applyCosmetics(model,profile,sick){
   model.group.position.copy(pos);model.group.rotation.copy(rot);
   model.faceKey=faceKey;
  }
- for(const m of model.skin)eachMaterial(m,mat=>{mat.color?.set(sick?"#a5c28b":SKIN_COLORS[profile.avatar.skin]??SKIN_COLORS.medium);mat.roughness=.77});
+ for(const m of model.skin)eachMaterial(m,mat=>{mat.color?.set(sick?"#a5c28b":SKIN_COLORS[profile.avatar.skin]??SKIN_COLORS.medium);mat.roughness=.64;mat.metalness=0;mat.envMapIntensity=.42;if(mat.normalScale)mat.normalScale.set(.38,.38);if(mat.bumpMap)mat.bumpScale=.35});
  model.body.traverse(o=>{if(o.isMesh&&/brow/i.test(o.name))eachMaterial(o,m=>m.color?.set(hairColor))});
- model.hair?.traverse(o=>{if(o.isMesh)eachMaterial(o,m=>{m.color?.set(hairColor);m.roughness=.75})});
- model.top?.traverse(o=>{if(o.isMesh)eachMaterial(o,m=>{m.color?.set(profile.clothes==="jersey"?"#4a976e":profile.clothes==="hoodie"?"#536a91":"#6c8dad");m.roughness=.87})});
+ model.hair?.traverse(o=>{if(o.isMesh)eachMaterial(o,m=>{m.color?.set(hairColor);m.roughness=.54;m.envMapIntensity=.48;if(m.normalScale)m.normalScale.set(.65,.65)})});
+ model.top?.traverse(o=>{if(o.isMesh)eachMaterial(o,m=>{m.color?.set(profile.clothes==="jersey"?"#4a976e":profile.clothes==="hoodie"?"#536a91":"#6c8dad");m.roughness=.78;m.envMapIntensity=.40})});
  model.glasses.visible=profile.glasses;model.cap.visible=profile.cap;
  model.paddle.userData.rubber.color.set(profile.wood==="control"?"#268568":profile.wood==="speed"?"#ce4e32":"#b92c37");
  model.paddle.userData.rubber.roughness=profile.rubber==="grip"?.94:profile.rubber==="fast"?.55:.8;
@@ -288,17 +292,17 @@ function applyCosmetics(model,profile,sick){
 
 export function createAvatarScene(host,mode,onStatus){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,20);
- const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:mode==="editor"?"high-performance":"low-power"});
  renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mode==="game"?1.35:1.7));
  renderer.domElement.style.cssText="display:block;width:100%;height:100%;pointer-events:none;";
  host.appendChild(renderer.domElement);
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
  const environment=pmrem.fromScene(room,.05);room.dispose();pmrem.dispose();
- scene.environment=environment.texture;scene.environmentIntensity=.75;
- scene.add(new T.HemisphereLight("#f0f9ff","#77746d",1.3));
- for(const [color,intensity,p] of [["#fff3df",2.5,[-3,4,5]],["#d8e9ff",1.25,[3,2,4]],["#defff2",2.0,[1,3,-4]]]){
+ scene.environment=environment.texture;scene.environmentIntensity=.60;
+ scene.add(new T.HemisphereLight("#fff5ef","#8e7970",1.05));
+ for(const [color,intensity,p] of [["#fff3e7",2.7,[-3,4,5]],["#e2edff",1.15,[3,2,4]],["#fff0cc",2.2,[1,3,-4]]]){
   const l=new T.DirectionalLight(color,intensity);l.position.set(...p);scene.add(l);
  }
  let model=null,disposed=false,raf=0,generation=0,state=null,loadedKey="",requestedKey="",width=1,height=1;
@@ -321,8 +325,8 @@ export function createAvatarScene(host,mode,onStatus){
    const x=baseAnchor.x-(2*u-1)*halfW,y=baseAnchor.y-(1-2*v)*halfH;
    camera.position.set(x,y,4);camera.lookAt(x,y,0);
   }else{
-   const bodyHeight=model.headInfo.box.max.y,centerY=state.fullBody?bodyHeight*.5:bodyHeight-.39;
-   const halfH=state.fullBody?bodyHeight*.59:Math.max(.41,.44/aspect);
+   const bodyHeight=model.headInfo.box.max.y,centerY=state.fullBody?bodyHeight*.5:bodyHeight-.28;
+   const halfH=state.fullBody?bodyHeight*.59:Math.max(.35,.34/aspect);
    camera.left=-halfH*aspect;camera.right=halfH*aspect;camera.top=halfH;camera.bottom=-halfH;
    camera.position.set(0,centerY,4);camera.lookAt(0,centerY,0);
   }
