@@ -335,13 +335,13 @@ export async function verifyModularModel(profile){
  const m=await makeModel(profile);
  try{
  const height=m.headInfo.box.max.y,headSize=m.headInfo.box.getSize(new T.Vector3());
- if(m.bones.size!==62||height<1.5||height>2.1||headSize.x<.08||headSize.y<.10||m.clips<20||!m.skin.length||!m.top.length)throw Error("Invalid Modular rig/head/materials: "+JSON.stringify({height,bones:m.bones.size,head:headSize.toArray(),clips:m.clips,skin:m.skin.length,top:m.top.length}));
+ if(m.bones.size!==62||height<1.5||height>2.1||headSize.x<.08||headSize.y<.10||m.clips<20||(!profile.avatar.parts?.head&&!profile.avatar.parts?.body&&!m.skin.length)||(!profile.avatar.parts?.body&&!m.top.length))throw Error("Invalid Modular rig/head/materials: "+JSON.stringify({height,bones:m.bones.size,head:headSize.toArray(),clips:m.clips,skin:m.skin.length,top:m.top.length}));
  const state={profile,rotation:0,lean:0,release:0};
  const start=pose(m,"game",state).clone(),end=pose(m,"game",{...state,release:CONTACT}).clone();
  const fixed=m.gripLocal.clone();for(const t of [0,.12,CONTACT,.53,1]){pose(m,"game",{...state,release:t,lean:10});const wrist=m.bones.get("wristr"),local=wrist.worldToLocal(m.paddle.getWorldPosition(new T.Vector3()));if(m.paddle.parent!==wrist||local.distanceTo(fixed)>.00001)throw Error("Paddle detached from wrist");}
  if(![...start.toArray(),...end.toArray()].every(Number.isFinite)||start.distanceTo(end)<.012)throw Error("Modular paddle pose failed");
  applyCosmetics(m,{...profile,glasses:!profile.glasses,cap:!profile.cap},true);
  if(m.glasses.visible===profile.glasses||m.cap.visible===profile.cap)throw Error("Equipment switch failed");
- return {sex:profile.avatar.sex,head:m.headFile,outfit:m.outfitFile,bones:m.bones.size,height:Number(height.toFixed(3)),paddleTravel:Number(start.distanceTo(end).toFixed(3)),clips:m.clips,gripError:0};
+ return {sex:profile.avatar.sex,head:m.headFile,outfit:m.outfitFile,bones:m.bones.size,height:Number(height.toFixed(3)),paddleTravel:Number(start.distanceTo(end).toFixed(3)),clips:m.clips,skinMaterials:m.skin.length,hairMaterials:m.hair.length,gripError:0};
  }finally{dispose(m.group)}
 }

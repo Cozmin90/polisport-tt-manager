@@ -39,5 +39,6 @@ const {verifyModularLibrary}=await import("../components/arcade3d/modular-librar
 const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
 await verifyModularLibrary(new GLTFLoader());
 const {default:characters}=await import("../components/arcade3d/modular-catalog.js");
-for(const row of characters){const profile={...base,avatar:{...base.avatar,sex:row.sex,beard:"none",parts:{head:row.id,body:row.id,legs:row.id,feet:row.id}}};await verifyModularModel(profile)}
+for(const row of characters){const profile={...base,avatar:{...base.avatar,sex:row.sex,beard:"none",parts:{head:row.id,body:row.id,legs:row.id,feet:row.id}}};console.log("[configurator preset]",row.id,JSON.stringify(await verifyModularModel(profile)))}
+for(const sex of ["male","female"]){const list=characters.filter(r=>r.sex===sex);for(let i=0;i<list.length;i++){const parts=Object.fromEntries(["head","body","legs","feet"].map((slot,k)=>[slot,list[(i+k)%list.length].id]));await verifyModularModel({...base,avatar:{...base.avatar,sex,parts}})}}
 console.log("[configurator smoke] PASS: all 21 presets through the actual player renderer.");
