@@ -32,4 +32,5 @@ console.log("[quaternius player smoke] PASS: original rig, gear states and paddl
 
 const {verifyModularModel}=await import("../components/arcade3d/modular-player.js");
 for(const profile of [...variants,{...base,avatar:{...base.avatar,hair:"long"},clothes:"hoodie"},{...base,avatar:{...base.avatar,sex:"female",hair:"curly"},clothes:"jersey"}])console.log("[modular smoke]",JSON.stringify(await verifyModularModel(profile)));
-console.log("[modular smoke] PASS: six heads, original modular outfit geometry, shared rig, gear states and paddle pose.");
+for(const profile of [{...base,clothes:"jersey"},{...base,clothes:"jersey",avatar:{...base.avatar,sex:"female"}},{...base,previewOutfit:"punk"},{...base,previewOutfit:"beach",avatar:{...base.avatar,sex:"female"}}])console.log("[modular wardrobe smoke]",JSON.stringify(await verifyModularModel(profile)));
+console.log("[modular smoke] PASS: fixed wrist-local paddle grip, contact pose, original outfits and accessories.");

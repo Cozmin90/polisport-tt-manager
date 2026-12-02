@@ -37,6 +37,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const [hits, setHits] = useState(initialScore);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [frame, setFrame] = useState(0);
+  const [strokeMs,setStrokeMs]=useState(0);
   const [now, setNow] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
@@ -66,7 +67,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       const received = performance.now();
       clock.current = (received + sent) / 2 - data.elapsed * 1000;
       setFlight(null);
-      setFrame(0);
+      setFrame(0);setStrokeMs(0);
       setNow(received);
       setTable(data);
       setPower(p=>Math.min(p,data.maxPower??100));
@@ -94,7 +95,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     setMessage("");
     try {
       const result = await finish(table.token, angle, power);
-      if (mounted.current) { setFlight(result); setPhase("flying"); }
+      if (mounted.current) { setStrokeMs(0);setFlight(result); setPhase("flying"); }
     } catch (error) {
       if (mounted.current) {
         setMessage(String(error));
@@ -121,9 +122,10 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       setNow(time);
       if (phase === "flying" && flight) {
         const last = flight.frames.length - 1;
-        const index = Math.max(0, Math.min(last, Math.floor((time - start) * .06)));
+        const ms=Math.max(0,time-start);setStrokeMs(Math.min(ms,520));
+        const index = Math.max(0, Math.min(last, Math.floor((ms - 156) * .06)));
         setFrame(index);
-        if (index === last) {
+        if (index === last && ms>=520) {
           setHits(flight.hits);
           setMessage(shotMessage(flight)+(flight.drop?" Specială obținută: "+specials[flight.drop].name+"!":""));
           setPhase("done");
@@ -151,16 +153,16 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const dizziness = Math.round(100 * amplitude / 14);
   const preview=ready&&currentSpecial==="precision"&&table?.cups[0]!==undefined?simulatePracticeFlight(table.cups[0],actualAngle,actualPower).frames:undefined;
   const guide=preview?preview.slice(0,Math.max(2,Math.ceil(preview.length*.9))).filter((_,i)=>i%2===0).map(p=>p.join(",")).join(" "):ready?Array.from({length:guideCount},(_,i)=>{const t=i*.027;return [origin[0]-speed*Math.cos(radians)*t,origin[1]-speed*Math.sin(radians)*t+290*t*t].join(",")}).join(" "):undefined;
-  const ball = flight?.frames[frame] ?? origin;
+  const ball = phase==="flying"&&strokeMs<156?origin:flight?.frames[frame] ?? origin;
   const trail = flight?.frames.slice(Math.max(0, frame - 22), frame + 1) ?? [];
   // The ball reverses horizontally at its left limit (x=22). Show a brief impact there.
   const wallContact = flight?.wall_bounces ? trail.slice(-6).find(p => p[0] <= 25) : undefined;
-  const release = phase === "flying" && frame < 22 ? Math.sin(Math.PI * frame / 22) : 0;
+  const release = phase === "flying" ? Math.min(1,strokeMs/520) : 0;
 
   return <div className={styles.game}>
     <h3>Țintește halba cu paleta</h3>
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
-    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>{catalog.find(i=>i.id===shotProfile.rubber)?.name??"Fețe Standard"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă echipamentul</a></div>
+    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă echipamentul</a></div>
     <div className={styles.court}>
       <MugCourt profile={shotProfile} precision={currentSpecial==="precision"} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
         ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}

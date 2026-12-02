@@ -5,12 +5,13 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 const BASE="/arcade3d/gallery-v1/";
 const loader=new GLTFLoader();
 const headFiles={male:{short:"modular-male",long:"modular-male-casual2",curly:"modular-male-punk",bun:"modular-male-casual2",bald:"modular-male"},female:{short:"modular-female",long:"modular-female-adventurer",curly:"modular-female-punk",bun:"modular-female-adventurer",bald:"modular-female"}};
-const outfitFiles={male:{shirt:"modular-male-casual2",jersey:"modular-male-casual2",hoodie:"modular-male"},female:{shirt:"modular-female",jersey:"modular-female",hoodie:"modular-female-suit"}};
+const outfitFiles={male:{shirt:"modular-male-casual2",jersey:"modular-male-beach",hoodie:"modular-male"},female:{shirt:"modular-female",jersey:"modular-female-punk",hoodie:"modular-female-suit"}};
+const extraOutfits={male:{punk:"modular-male-punk",beach:"modular-male-beach"},female:{punk:"modular-female-punk",beach:"modular-female-adventurer"}};
 const hairColor={black:"#28242a",brown:"#58392b",blond:"#b89154",red:"#984a2f",silver:"#9a9ca5"};
 const shirtColors={shirt:"#557fa6",jersey:"#217b52",hoodie:"#52628b"};
 const skinColors={light:"#efc3a0",medium:"#bb8965",dark:"#79513a"};
 const norm=n=>n.toLowerCase().replace(/[^a-z0-9]/g,"");
-function choices(p){const sex=p.avatar.sex==="female"?"female":"male";return {head:headFiles[sex][p.avatar.hair]??headFiles[sex].short,outfit:outfitFiles[sex][p.clothes]??outfitFiles[sex].shirt}}
+function choices(p){const sex=p.avatar.sex==="female"?"female":"male";return {head:headFiles[sex][p.avatar.hair]??headFiles[sex].short,outfit:extraOutfits[sex][p.previewOutfit]??outfitFiles[sex][p.clothes]??outfitFiles[sex].shirt}}
 function modelKey(p){const c=choices(p);return c.head+"/"+c.outfit}
 function eachMaterial(mesh,cb){for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material])if(m)cb(m)}
 function dispose(root){
@@ -38,18 +39,17 @@ function makeGlasses(headInfo){
  tube(group,[[c.x-half+rx,c.y+.005,front],[c.x,c.y+.011,front+.004],[c.x+half-rx,c.y+.005,front]],.0022,frame);
  return group;
 }
-function makeCap(headInfo,hair){
- const {box}=headInfo,c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3());
- const group=new T.Group(),fabric=standard("#214f42",.84),trim=standard("#163b33",.86);
- const extra=hair==="curly"?1.14:1.04,rx=s.x*.54*extra,rz=s.z*.56*extra,baseY=box.max.y-s.y*.22,cy=baseY;
- const dome=mesh(new T.SphereGeometry(1,40,22,0,Math.PI*2,0,Math.PI/2),fabric,group,c.x,cy,c.z);dome.scale.set(rx,s.y*.28*extra,rz);
- const band=mesh(new T.CylinderGeometry(1,1,.012,40),trim,group,c.x,cy-.005,c.z);band.scale.set(rx,1,rz);
- const visor=new T.Shape();visor.moveTo(-rx*.95,-rz*.44);visor.quadraticCurveTo(-rx*1.17,-rz*1.6,-rx*.55,-rz*1.78);visor.quadraticCurveTo(0,-rz*1.95,rx*.55,-rz*1.78);visor.quadraticCurveTo(rx*1.17,-rz*1.6,rx*.95,-rz*.44);visor.quadraticCurveTo(0,-rz*.87,-rx*.95,-rz*.44);
- const geometry=new T.ExtrudeGeometry(visor,{depth:.006,bevelEnabled:true,bevelThickness:.001,bevelSize:.001,bevelSegments:1,curveSegments:18});
- geometry.rotateX(-Math.PI/2);
- mesh(geometry,fabric,group,c.x,baseY-.01,c.z);
- const button=mesh(new T.SphereGeometry(.006,14,9),trim,group,c.x,cy+s.y*.28*extra,c.z);
- button.scale.y=.5;
+function makeCap(headInfo){
+ const box=headInfo.skinBox,c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3());
+ const group=new T.Group(),fabric=standard("#217454",.84),trim=standard("#174638",.86);
+ // Use scalp, not hair or neck extents. The front is +Z (the eye side).
+ const rx=s.x*.56,rz=s.z*.53,cz=c.z-.008,baseY=box.max.y-s.y*.19,crownH=s.y*.35;
+ const dome=mesh(new T.SphereGeometry(1,40,22,0,Math.PI*2,0,Math.PI/2),fabric,group,c.x,baseY,cz);dome.scale.set(rx,crownH,rz);
+ const band=mesh(new T.CylinderGeometry(1,1,.014,40),trim,group,c.x,baseY-.004,cz);band.scale.set(rx,1,rz);
+ const visor=new T.Shape();visor.moveTo(-rx*.82,-rz*.54);visor.quadraticCurveTo(-rx*1.12,-rz*1.60,-rx*.60,-rz*1.82);visor.quadraticCurveTo(0,-rz*2.00,rx*.60,-rz*1.82);visor.quadraticCurveTo(rx*1.12,-rz*1.60,rx*.82,-rz*.54);visor.quadraticCurveTo(0,-rz*.85,-rx*.82,-rz*.54);
+ const g=new T.ExtrudeGeometry(visor,{depth:.006,bevelEnabled:true,bevelThickness:.001,bevelSize:.001,bevelSegments:1,curveSegments:18});g.rotateX(-Math.PI/2);
+ mesh(g,fabric,group,c.x,baseY-.010,cz);
+ const button=mesh(new T.SphereGeometry(.005,14,9),trim,group,c.x,baseY+crownH,cz);button.scale.y=.5;
  return group;
 }
 function makePaddle(){
@@ -76,47 +76,66 @@ function directBone(bone,child,desired){
  const inverse=bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
  bone.quaternion.copy(inverse.multiply(world));bone.updateWorldMatrix(false,true);
 }
+// The handle is attached to the wrist once, in its local coordinate frame.
+// No independent world-space translation or rotation while animating.
+function attachPaddle(paddle,hand,bones){
+ hand.updateWorldMatrix(true,true);
+ const local=n=>hand.worldToLocal(bones.get(n).getWorldPosition(new T.Vector3()));
+ const idx=local("index1r"),mid=local("middle1r"),pink=local("pinky1r");
+ const y=idx.clone().sub(pink).normalize(),along=mid.clone().normalize();
+ const z=new T.Vector3().crossVectors(y,along).normalize();
+ const x=new T.Vector3().crossVectors(y,z).normalize();
+ if(x.lengthSq()<.5||z.lengthSq()<.5)throw Error("Invalid palm coordinate frame");
+ paddle.position.copy(idx.clone().add(pink).multiplyScalar(.5).multiplyScalar(.76)).addScaledVector(z,.009);
+ paddle.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
+ hand.add(paddle);
+ return paddle.position.clone();
+}
+const CONTACT=.30;
+const swingFrames=[
+ [0,[-.39,-.83,.40],[-.38,.42,.83],[-.20,.52,.83]],
+ [.12,[-.63,-.72,-.28],[-.53,.59,.62],[-.48,.65,.59]],
+ [CONTACT,[-.42,-.57,.70],[-.08,.42,.90],[-.12,.42,.90]],
+ [.53,[-.29,-.45,.84],[.16,.65,.75],[.08,.68,.73]],
+ [1,[-.39,-.83,.40],[-.38,.42,.83],[-.20,.52,.83]]
+];
+function stroke(t){
+ let i=1;while(i<swingFrames.length-1&&t>swingFrames[i][0])i++;
+ const a=swingFrames[i-1],b=swingFrames[i],u=T.MathUtils.clamp((t-a[0])/(b[0]-a[0]),0,1),k=u*u*(3-2*u);
+ return [1,2,3].map(n=>a[n].map((v,j)=>T.MathUtils.lerp(v,b[n][j],k)));
+}
 function pose(model,mode,state){
  const {group,bones,rest,paddle}=model;
  group.position.set(0,0,0);group.rotation.set(0,0,0);
  for(const [name,b] of bones)b.quaternion.copy(rest.get(name));
  group.updateMatrixWorld(true);
- const release=mode==="game"?T.MathUtils.clamp(state.release||0,0,1):0;
- directBone(bones.get("upperarml"),bones.get("lowerarml"),[.34,-.93,.12]);
- directBone(bones.get("lowerarml"),bones.get("wristl"),[.02,-.92,.34]);
- directBone(bones.get("upperarmr"),bones.get("lowerarmr"),[-.57-.14*release,-.75+.28*release,.23+.22*release]);
- directBone(bones.get("lowerarmr"),bones.get("wristr"),[-.74-.18*release,.53-.16*release,.39+.12*release]);
- // Close the four fingers around the handle with a mild anatomically directed bend.
- const hand=bones.get("wristr"),middle=bones.get("middle1r"),index=bones.get("index1r"),pinky=bones.get("pinky1r");
- const wrist=hand.getWorldPosition(new T.Vector3());
- if(middle&&index&&pinky){
-  const across=pinky.getWorldPosition(new T.Vector3()).sub(index.getWorldPosition(new T.Vector3())).normalize();
-  const along=middle.getWorldPosition(new T.Vector3()).sub(wrist).normalize();
-  const normal=new T.Vector3().crossVectors(across,along).normalize();
-  // Use the thumb side to select the inward direction.
-  const thumb=bones.get("thumb1r");
-  if(thumb&&normal.dot(thumb.getWorldPosition(new T.Vector3()).sub(wrist))<0)normal.negate();
-  for(const finger of ["index","middle","ring","pinky"]){
-   for(let k=1;k<=2;k++){
-    const b=bones.get(finger+k+"r"),next=bones.get(finger+(k+1)+"r");
-    if(b&&next){
-     const dir=next.getWorldPosition(new T.Vector3()).sub(b.getWorldPosition(new T.Vector3())).normalize().addScaledVector(normal,k===1?.48:.76);
-     directBone(b,next,dir.toArray());
-    }
-   }
-  }
- }
- const grip=middle?middle.getWorldPosition(new T.Vector3()).lerp(wrist,.45):wrist;
- paddle.position.copy(grip);
- paddle.rotation.set(.05,.17,-.22-release*.65);
- group.rotation.y=mode==="game"?-.80:(state.rotation??15)*Math.PI/180;
- group.rotation.z=mode==="game"?(state.lean||0)*Math.PI/180*.44:0;
- if(mode==="game"&&state.sick){const h=bones.get("head");h?.rotateZ(.09);}
+ const t=mode==="game"?T.MathUtils.clamp(state.release||0,0,1):0;
+ const [upper,lower,wristDir]=stroke(t);
+ directBone(bones.get("upperarml"),bones.get("lowerarml"),[.23,-.96,.14]);
+ directBone(bones.get("lowerarml"),bones.get("wristl"),[.04,-.96,.27]);
+ directBone(bones.get("upperarmr"),bones.get("lowerarmr"),upper);
+ directBone(bones.get("lowerarmr"),bones.get("wristr"),lower);
+ const hand=bones.get("wristr"),middle=bones.get("middle1r");
+ directBone(hand,middle,wristDir);
+ // Bend phalanges toward the fixed grip, rather than move the racket to
+ // compensate for the fingers. Local attachment stays invariant.
+ group.updateMatrixWorld(true);
+ const grip=paddle.getWorldPosition(new T.Vector3());
+ for(const finger of ["index","middle","ring","pinky"]){
+ for(let k=1;k<=3;k++){
+ const b=bones.get(finger+k+"r"),next=bones.get(finger+(k+1)+"r");
+ if(!b||!next)continue;
+ const start=b.getWorldPosition(new T.Vector3()),natural=next.getWorldPosition(new T.Vector3()).sub(start).normalize(),toward=grip.clone().sub(start).normalize();
+ const dir=natural.lerp(toward,k===1?.40:k===2?.66:.52).normalize();
+ if(dir.lengthSq()>.5)directBone(b,next,dir.toArray());
+ }}
+ group.rotation.y=mode==="game"?-1.03:(state.rotation??15)*Math.PI/180;
+ const contactFade=1-Math.max(0,1-Math.abs(t-CONTACT)/.12);
+ group.rotation.z=mode==="game"?(state.lean||0)*Math.PI/180*.13*contactFade:0;
+ if(mode==="game"&&state.sick)bones.get("head")?.rotateZ(.09);
  group.updateMatrixWorld(true);
  return paddle.localToWorld(new T.Vector3(0,.112,0));
 }
-
-
 
 function parts(gltf){
  const scene=gltf.scene;const armature=scene.getObjectByName("CharacterArmature")??scene;
@@ -141,16 +160,17 @@ function clonePart(source,base,group){
  base.armature.add(clone);return clone;
 }
 function headBounds(part){
- const box=new T.Box3(),eyes=new T.Box3(),v=new T.Vector3();
+ const box=new T.Box3(),eyes=new T.Box3(),skinBox=new T.Box3(),v=new T.Vector3();
  part.updateWorldMatrix(true,true);
  part.traverse(o=>{
  if(!o.isMesh)return;
  const pos=o.geometry.attributes.position;
  const names=(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.name);
  const isEye=names.some(n=>/^(eye|brown)$/i.test(n));
+ const isSkin=names.some(n=>/^skin/i.test(n));
  for(let i=0;i<pos.count;i++){
  v.fromBufferAttribute(pos,i);if(o.isSkinnedMesh)o.applyBoneTransform(i,v);v.applyMatrix4(o.matrixWorld);
- box.expandByPoint(v);if(isEye)eyes.expandByPoint(v);
+ box.expandByPoint(v);if(isEye)eyes.expandByPoint(v);if(isSkin)skinBox.expandByPoint(v);
  }
  });
  if(box.isEmpty())throw Error("Modular: missing head geometry");
@@ -161,7 +181,7 @@ function headBounds(part){
  eyes.min.set(c.x-size.x*.29,box.min.y+size.y*.49,box.max.z-.035);
  eyes.max.set(c.x+size.x*.29,box.min.y+size.y*.59,box.max.z-.018);
  }
- return {box,eyes};
+ return {box,eyes,skinBox:skinBox.isEmpty()?box.clone():skinBox};
 }
 async function makeModel(profile){
  const c=choices(profile),urls=[c.outfit,...(c.head!==c.outfit?[c.head]:[])];
@@ -185,8 +205,8 @@ async function makeModel(profile){
  const headInfo=headBounds(headPart),head=bones.get("head");
  const glasses=makeGlasses(headInfo),cap=makeCap(headInfo,profile.avatar.hair);
  group.add(glasses,cap);group.updateMatrixWorld(true);head.attach(glasses);head.attach(cap);
- const paddle=makePaddle();group.add(paddle);
- const skin=[],hair=[],top=[],originals=new Map();
+ const paddle=makePaddle();const gripLocal=attachPaddle(paddle,bones.get("wristr"),bones);
+ const skin=[],hair=[],top=[],hairMeshes=[],originals=new Map();
  function index(part,slot){
  part.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;
  // Each selected slot gets independent materials, so a white shirt doesn't
@@ -194,6 +214,7 @@ async function makeModel(profile){
  o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
  eachMaterial(o,m=>{if(!m.color)return;originals.set(m,m.color.clone());
  const n=m.name.toLowerCase();
+ if(slot==="head"&&(/hair/.test(n)||n==="red"||n==="red_dark"))hairMeshes.push(o);
  if(n.startsWith("skin"))skin.push(m);
  else if(slot==="head"&&(/hair|eyebrow/.test(n)||n==="red"||n==="red_dark"))hair.push(m);
  else if(slot==="body"&&!/skin|eye|metal|gold/.test(n))top.push(m);
@@ -201,12 +222,12 @@ async function makeModel(profile){
  });
  }
  index(headPart,"head");for(const [slot,part] of base.slots)if(slot!=="head")index(part,slot);
- const model={group,bones,rest,paddle,headInfo,glasses,cap,skin,hair,top,originals,headPart,bodyPart:base.slots.get("body"),headFile:c.head,outfitFile:c.outfit,clips:outfitG.animations.length,cosmeticsKey:""};
+ const model={group,bones,rest,paddle,headInfo,glasses,cap,skin,hair,top,hairMeshes,gripLocal,originals,headPart,bodyPart:base.slots.get("body"),headFile:c.head,outfitFile:c.outfit,clips:outfitG.animations.length,cosmeticsKey:""};
  applyCosmetics(model,profile,false);return model;
  }catch(e){if(headG?.scene)dispose(headG.scene);dispose(group);throw e}
 }
 function applyCosmetics(m,p,sick){
- const key=JSON.stringify([p.avatar.hairColor,p.avatar.skin,p.clothes,p.glasses,p.cap,p.wood,p.rubber,sick]);
+ const key=JSON.stringify([p.avatar.hairColor,p.avatar.skin,p.clothes,p.previewOutfit,p.glasses,p.cap,p.wood,sick]);
  if(key===m.cosmeticsKey)return;
  const hair=hairColor[p.avatar.hairColor]??hairColor.brown,skin=new T.Color(skinColors[p.avatar.skin]??skinColors.medium);
  if(sick)skin.lerp(new T.Color("#82a565"),.55);
@@ -214,10 +235,11 @@ function applyCosmetics(m,p,sick){
  for(const mat of m.hair)mat.color.set(hair);
  for(const mat of m.top)mat.color.set(shirtColors[p.clothes]??shirtColors.shirt);
  m.glasses.visible=p.glasses;m.cap.visible=p.cap;
+ for(const h of m.hairMeshes)h.visible=!p.cap;
  m.paddle.userData.wood.color.set(p.wood==="control"?"#c5a36d":p.wood==="speed"?"#aa6a47":"#c69a68");
  m.paddle.userData.handle.color.set(p.wood==="control"?"#25836a":p.wood==="speed"?"#c16b38":"#a17b55");
- m.paddle.userData.rubber.color.set(p.rubber==="grip"?"#2b9c84":p.rubber==="fast"?"#db723a":"#bf3346");
- m.paddle.userData.rubber.roughness=p.rubber==="grip"?.94:p.rubber==="fast"?.55:.8;
+ m.paddle.userData.rubber.color.set(p.wood==="control"?"#228e68":p.wood==="speed"?"#e46e36":"#bf3346");
+ m.paddle.userData.rubber.roughness=p.wood==="control"?.94:p.wood==="speed"?.55:.8;
  m.cosmeticsKey=key;
 }
 export function createModularScene(host,mode,onStatus){
@@ -248,7 +270,7 @@ export function createModularScene(host,mode,onStatus){
   if(mode==="game"){
    const halfH=.70,halfW=halfH*aspect;
    camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;
-   baseAnchor=pose(model,mode,{...state,lean:0,release:0});
+   baseAnchor=pose(model,mode,{...state,lean:0,release:CONTACT});
    // The game layer occupies (470,66)..(680,340) in the original 680x340 SVG.
    // Project the centre of the paddle exactly to the existing ball (548,238).
    const u=78/210,v=172/274;
@@ -266,10 +288,7 @@ export function createModularScene(host,mode,onStatus){
   raf=0;if(disposed||!model||!state)return false;
   try{
    if(projectionDirty)configureCamera();
-   const anchor=pose(model,mode,state);
-   if(mode==="game"&&baseAnchor&&!(state.release>0)){
-    model.group.position.x+=baseAnchor.x-anchor.x;model.group.position.y+=baseAnchor.y-anchor.y;
-   }
+   pose(model,mode,state);
    renderer.render(scene,camera);return true;
   }catch(e){onStatus("error",String(e));return false;}
  }
@@ -313,10 +332,11 @@ export async function verifyModularModel(profile){
  const height=m.headInfo.box.max.y,headSize=m.headInfo.box.getSize(new T.Vector3());
  if(m.bones.size!==62||height<1.5||height>2.1||headSize.x<.08||headSize.y<.10||m.clips<20||!m.skin.length||!m.top.length)throw Error("Invalid Modular rig/head/materials: "+JSON.stringify({height,bones:m.bones.size,head:headSize.toArray(),clips:m.clips,skin:m.skin.length,top:m.top.length}));
  const state={profile,rotation:0,lean:0,release:0};
- const start=pose(m,"game",state).clone(),end=pose(m,"game",{...state,release:1}).clone();
+ const start=pose(m,"game",state).clone(),end=pose(m,"game",{...state,release:CONTACT}).clone();
+ const fixed=m.gripLocal.clone();for(const t of [0,.12,CONTACT,.53,1]){pose(m,"game",{...state,release:t,lean:10});const wrist=m.bones.get("wristr"),local=wrist.worldToLocal(m.paddle.getWorldPosition(new T.Vector3()));if(m.paddle.parent!==wrist||local.distanceTo(fixed)>.00001)throw Error("Paddle detached from wrist");}
  if(![...start.toArray(),...end.toArray()].every(Number.isFinite)||start.distanceTo(end)<.012)throw Error("Modular paddle pose failed");
  applyCosmetics(m,{...profile,glasses:!profile.glasses,cap:!profile.cap},true);
  if(m.glasses.visible===profile.glasses||m.cap.visible===profile.cap)throw Error("Equipment switch failed");
- return {sex:profile.avatar.sex,head:m.headFile,outfit:m.outfitFile,bones:m.bones.size,height:Number(height.toFixed(3)),paddleTravel:Number(start.distanceTo(end).toFixed(3)),clips:m.clips};
+ return {sex:profile.avatar.sex,head:m.headFile,outfit:m.outfitFile,bones:m.bones.size,height:Number(height.toFixed(3)),paddleTravel:Number(start.distanceTo(end).toFixed(3)),clips:m.clips,gripError:0};
  }finally{dispose(m.group)}
 }

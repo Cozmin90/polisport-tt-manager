@@ -52,3 +52,5 @@
 @media(max-width:350px){.gearGrid{grid-template-columns:1fr}}
 
 .loadoutRotation{padding:8px 12px;background:#193e3bd0}.loadoutRotation label{display:flex;flex-wrap:wrap;font-size:.73rem;font-weight:650;gap:6px;color:#e5f4eb}.loadoutRotation span{margin-left:auto}.loadoutRotation input{width:100%;accent-color:#bdeacb;min-height:24px}
+
+.tryWardrobe{border:1px solid #d5e5db;border-radius:12px;padding:12px;margin-bottom:12px;background:#f4faf5;display:grid;gap:6px;color:#245a45}.tryWardrobe small{font-size:.77rem;line-height:1.4;color:#567266}

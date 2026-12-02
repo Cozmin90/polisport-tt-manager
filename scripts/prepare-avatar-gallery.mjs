@@ -7,6 +7,7 @@ const models=[
  ["modular-male.glb",q+"Male/Casual_Hoodie.glb","bdae92bff1aef0bf58b6bee99a3ea22a53cfd1c1"],
  ["modular-female.glb",q+"Female/Casual.glb","a67f4495d64d9d6f5e08d85ba024815d88a5b195"],
  ["modular-male-casual2.glb",q+"Male/Casual_2.glb","dde65b2952f58b05392a139c1bad297e401d9f1d"],
+ ["modular-male-beach.glb",q+"Male/Beach.glb","e27009d1ee23c231da8e52576d6696bec25b6ed7"],
  ["modular-male-punk.glb",q+"Male/Punk.glb","863b2e2f2400ac5f86e7ea43c0c04c03c9fa448f"],
  ["modular-female-adventurer.glb",q+"Female/Adventurer.glb","ed43d9f8d2dfb0d069eb93df749e9e1cce170842"],
  ["modular-female-punk.glb",q+"Female/Punk.glb","2f8be0a22a56ab69ff116a855a5cf11f4fd4da6d"],
