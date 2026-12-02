@@ -8,7 +8,7 @@ if(!globalThis.ProgressEvent)globalThis.ProgressEvent=class extends Event{constr
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=(input,init)=>{
  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
- if(url.startsWith("/arcade3d/v1/"))return readFile(join("public",url)).then(b=>new Response(b));
+ if(url.startsWith("/arcade3d/v1/")||url.startsWith("/arcade3d/quaternius-v1/"))return readFile(join("public",url)).then(b=>new Response(b));
  return nativeFetch(input,init);
 };
 const {verifyAvatarModel}=await import("../components/arcade3d/engine.js");
@@ -22,3 +22,7 @@ const variants=[
 ];
 for(const profile of variants)console.log("[arcade3d smoke]",JSON.stringify(await verifyAvatarModel(profile)));
 console.log("[arcade3d smoke] PASS: actual GLB meshes, 53-joint rigs, morphs, clothing masks, accessories, and paddle motion.");
+
+const {verifyQuaterniusModel}=await import("../components/arcade3d/quaternius-player.js");
+for(const profile of variants)console.log("[quaternius player smoke]",JSON.stringify(await verifyQuaterniusModel(profile)));
+console.log("[quaternius player smoke] PASS: original rig, gear states and paddle pose.");

@@ -22,9 +22,9 @@ export default function Avatar3D({profile,mode="editor",fullBody=false,rotation=
   let active=true;
   const notify=(status:Avatar3DStatus,message="")=>{if(active){setStatus(status);setError(message);callback.current?.(status)}};
   notify("loading");
-  void import("./arcade3d/engine").then(({createAvatarScene})=>{
+  void import("./arcade3d/quaternius-player").then(({createQuaterniusScene})=>{
    if(!active||!host.current)return;
-   const instance=createAvatarScene(host.current,mode,notify) as Engine;
+   const instance=createQuaterniusScene(host.current,mode,notify) as Engine;
    engine.current=instance;instance.update(live.current);
   }).catch(e=>notify("error",e instanceof Error?e.message:String(e)));
   return()=>{active=false;engine.current?.dispose();engine.current=null};
