@@ -97,3 +97,17 @@
   .historyDisclosure>summary{align-items:flex-start}
   .historyCount{width:100%;margin-left:.5rem}
 }
+
+
+/* Private admin downloads for training vouchers (WhatsApp-friendly PNG). */
+.issuedVoucherInfo{min-width:0;flex:1 1 270px}
+.issuedVoucherInfo>strong{display:block;color:#533e19;font-size:1.04rem}
+.issuedVoucherInfo .code{letter-spacing:.045em;font-size:.84rem;margin-top:.25rem}
+.issuedVoucherInfo>small{margin-top:.4rem;line-height:1.45}
+.issuedVoucherActions{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:.55rem;flex:0 0 auto}
+.issuedVoucherActions>button{min-width:210px}
+.downloadError{color:#a12727;font-size:.82rem;font-weight:700;max-width:52ch;margin:.4rem 0 0}
+@media(max-width:600px){
+ .issuedVoucherActions{width:100%;align-items:stretch}
+ .issuedVoucherActions>button{width:100%;min-width:0}
+}
