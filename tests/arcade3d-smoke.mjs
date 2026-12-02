@@ -11,7 +11,7 @@ const nativeFetch=globalThis.fetch;
 globalThis.fetch=(input,init)=>{
  const raw=typeof input==="string"?input:input instanceof URL?input.href:input.url;
  const url=raw.startsWith("http://arcade.test/")?new URL(raw).pathname:raw;
- if(url.startsWith("/arcade3d/v1/")||url.startsWith("/arcade3d/quaternius-v1/"))return readFile(join("public",url)).then(b=>new Response(b));
+ if(url.startsWith("/arcade3d/v1/")||url.startsWith("/arcade3d/quaternius-v1/")||url.startsWith("/arcade3d/gallery-v1/"))return readFile(join("public",url)).then(b=>new Response(b));
  return nativeFetch(input,init);
 };
 const {verifyAvatarModel}=await import("../components/arcade3d/engine.js");
@@ -29,3 +29,7 @@ console.log("[arcade3d smoke] PASS: actual GLB meshes, 53-joint rigs, morphs, cl
 const {verifyQuaterniusModel}=await import("../components/arcade3d/quaternius-player.js");
 for(const profile of variants)console.log("[quaternius player smoke]",JSON.stringify(await verifyQuaterniusModel(profile)));
 console.log("[quaternius player smoke] PASS: original rig, gear states and paddle pose.");
+
+const {verifyModularModel}=await import("../components/arcade3d/modular-player.js");
+for(const profile of [...variants,{...base,avatar:{...base.avatar,hair:"long"},clothes:"hoodie"},{...base,avatar:{...base.avatar,sex:"female",hair:"curly"},clothes:"jersey"}])console.log("[modular smoke]",JSON.stringify(await verifyModularModel(profile)));
+console.log("[modular smoke] PASS: six heads, original modular outfit geometry, shared rig, gear states and paddle pose.");
