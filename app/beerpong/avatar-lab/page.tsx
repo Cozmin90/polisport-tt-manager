@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import styles from "./lab.module.css";
+import CompareGallery from "./CompareGallery";
 type Sex="male"|"female";
 type State={hair:string;color:string;rotation:number};
 type Status="loading"|"ready"|"error";
@@ -22,10 +23,12 @@ function Portrait({sex}:{sex:Sex}){
  <label>Rotire <span>{rotation}°</span><input type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(Number(e.target.value))}/></label>
  </div></article>
 }
-export default function AvatarLab(){return <main className={styles.lab}>
+export default function AvatarLab(){const [baseline,setBaseline]=useState(false);return <main className={styles.lab}>
  <Link className={styles.back} href="/beerpong#arcade">← Înapoi la PoliSport Arcade</Link>
- <header className={styles.hero}><span>POLISPORT ARCADE / LABORATOR 3D</span><h1>Două modele. Un stil nou.</h1><p>Portretele folosesc geometria și texturile originale Quaternius, nu modelele MakeHuman. Rotirea și coafurile sunt 3D reale. Compară aspectul înainte de integrarea în joc.</p></header>
- <div className={styles.grid}><Portrait sex="male"/><Portrait sex="female"/></div>
- <p className={styles.note}><strong>Prototip vizual:</strong> modelele sunt încadrate la nivelul feței deoarece echipamentul sportiv nu a fost încă adaptat noului rig. Acest laborator nu modifică profilul, inventarul, punctele sau jocul.</p>
- <footer className={styles.credit}>Asset-uri: <a href="https://quaternius.com/packs/universalbasecharacters.html" target="_blank" rel="noreferrer">Quaternius – Universal Base Characters</a> · CC0 1.0 · 65 articulații · versiune Standard.</footer>
+ <header className={styles.hero}><span>POLISPORT ARCADE / LABORATOR 3D</span><h1>Galerie de avatare</h1><p>Compară familii de personaje în aceeași scenă, rotește modelele și testează animațiile înainte de a alege stilul final al jocului.</p></header>
+ <CompareGallery/>
+ <button className={styles.baselineButton} type="button" aria-expanded={baseline} onClick={()=>setBaseline(v=>!v)}>{baseline?"Ascunde":"Arată"} portretele Quaternius Superhero (modelul actual)</button>
+ {baseline&&<div className={styles.grid}><Portrait sex="male"/><Portrait sex="female"/></div>}
+ <p className={styles.note}><strong>Laborator de test:</strong> selecția nu modifică profilul, inventarul, punctele sau personajul din BeerPong. Modelele importate local nu sunt trimise pe server.</p>
+ <footer className={styles.credit}>Asset-uri incluse: <a href="https://quaternius.com/packs/ultimatemodularcharacters.html" target="_blank" rel="noreferrer">Quaternius Ultimate Modular Characters</a> · <a href="https://quaternius.com/packs/ultimatemodularwomen.html" target="_blank" rel="noreferrer">Ultimate Modular Women</a> · <a href="https://kenney.nl/assets/mini-characters" target="_blank" rel="noreferrer">Kenney Mini Characters</a> · CC0 1.0. Portretele originale Superhero sunt păstrate ca referință.</footer>
  </main>}
