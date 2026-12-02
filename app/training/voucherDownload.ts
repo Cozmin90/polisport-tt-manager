@@ -3,13 +3,12 @@
 /**
  * CONSISTENT POLISPORT-TT TRAINING VOUCHERS
  *
- * The single design source is /public/training-voucher-classic.svg.
- * It reproduces the classic green/white/gold landscape gift voucher, its
- * decorative frame, laurel leaves, table tennis artwork, scheduling note,
- * original contact information and the underlined "Nume:" field.
- *
- * Only two fields vary between vouchers: serial and handwritten-style holder
- * name (plus the redemption code for gifts that have not yet been claimed).
+ * The single design source is the original user-approved raster artwork at
+ * /public/training-voucher-original.webp. No logo, frame, text or artwork is
+ * reconstructed. The original sample name, digits and test mark were removed
+ * locally; the fixed artwork remains pixel-identical outside those regions.
+ * Only the serial digits and handwritten holder are painted for named vouchers.
+ * Unclaimed gifts additionally require their existing redemption code.
  * The same renderer is used for past and future manually-issued vouchers.
  *
  * For gift codes, drawing and downloading both happen locally in the user's
@@ -26,7 +25,7 @@ export type TrainingVoucherImage = {
 
 const WIDTH = 1491;
 const HEIGHT = 1055;
-const TEMPLATE_URL = "/training-voucher-classic.svg";
+const TEMPLATE_URL = "/training-voucher-original.webp";
 
 async function loadTemplate(): Promise<HTMLImageElement> {
   const img = new Image();
@@ -41,18 +40,20 @@ async function loadTemplate(): Promise<HTMLImageElement> {
 }
 
 function drawVoucherNumber(ctx: CanvasRenderingContext2D, serial: string) {
-  const label = "Voucher nr. " + serial;
+  // "Voucher nr." is already printed on the original artwork.
+  const digits = /^\d+$/.test(serial) ? serial.padStart(3, "0") : serial;
   ctx.save();
-  ctx.fillStyle = "#0e3c21";
-  ctx.textAlign = "left";
+  ctx.fillStyle = "#12351d";
+  ctx.textAlign = "right";
   ctx.textBaseline = "alphabetic";
-  ctx.font = 'italic 800 46px Arial, "DejaVu Sans", sans-serif';
   let size = 46;
-  while (ctx.measureText(label).width > 348 && size > 31) {
+  const family = 'Arial, "DejaVu Sans", sans-serif';
+  ctx.font = 'italic 800 ' + size + 'px ' + family;
+  while (ctx.measureText(digits).width > 88 && size > 20) {
     size -= 1;
-    ctx.font = 'italic 800 ' + size + 'px Arial, "DejaVu Sans", sans-serif';
+    ctx.font = 'italic 800 ' + size + 'px ' + family;
   }
-  ctx.fillText(label, 1003, 144, 348);
+  ctx.fillText(digits, 1366, 147, 88);
   ctx.restore();
 }
 
@@ -70,15 +71,15 @@ function drawHandwrittenHolder(ctx: CanvasRenderingContext2D, recipient: string 
   const family = '"Segoe Script", "Lucida Handwriting", "Brush Script MT", "Apple Chancery", cursive';
   let size = 52;
   ctx.font = 'italic ' + size + 'px ' + family;
-  while (ctx.measureText(name).width > 845 && size > 30) {
+  while (ctx.measureText(name).width > 840 && size > 30) {
     size -= 1;
     ctx.font = 'italic ' + size + 'px ' + family;
   }
   // The baseline follows the handwritten holder on the historical vouchers.
   // Leave the original underline visible under the writing.
-  ctx.translate(393, 604);
+  ctx.translate(405, 610);
   ctx.rotate(-0.012);
-  ctx.fillText(name, 0, 0, 845);
+  ctx.fillText(name, 0, 0, 840);
   ctx.restore();
 }
 
@@ -94,20 +95,20 @@ function drawGiftRedemptionCode(ctx: CanvasRenderingContext2D, code: string) {
   ctx.strokeStyle = "#a8873e";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(705, 757, 313, 96, 13);
+  ctx.roundRect(800, 758, 242, 81, 11);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#0c5936";
   ctx.font = "700 20px Arial, sans-serif";
-  ctx.fillText("COD DE REVENDICARE", 721, 785, 285);
+  ctx.fillText("COD DE REVENDICARE", 812, 783, 218);
   ctx.fillStyle = "#1b3828";
   ctx.font = "700 23px monospace";
   const codeWidth = ctx.measureText(groups).width;
-  if (codeWidth > 281) {
+  if (codeWidth > 218) {
     ctx.font = "700 18px monospace";
   }
-  ctx.fillText(groups, 721, 824, 285);
+  ctx.fillText(groups, 812, 815, 218);
   ctx.restore();
 }
 
