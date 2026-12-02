@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1491" height="1055" viewBox="0 0 1491 1055">
+<defs>
+<linearGradient id="green" x2="0" y2="1"><stop stop-color="#006e36"/><stop offset="1" stop-color="#00491f"/></linearGradient>
+<linearGradient id="rubber" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fb383a"/><stop offset="1" stop-color="#ae0711"/></linearGradient>
+<linearGradient id="wood"><stop stop-color="#8f5024"/><stop offset=".5" stop-color="#f6d692"/><stop offset="1" stop-color="#945327"/></linearGradient>
+<pattern id="grid" width="16" height="13" patternUnits="userSpaceOnUse"><path d="M0 0V13M0 0H16" fill="none" stroke="#086536" stroke-width="2.5"/></pattern>
+</defs>
+<rect width="1491" height="1055" fill="#fff"/>
+<path d="M65 16H1386Q1389 60 1433 69V947Q1392 949 1386 1005H64Q64 958 16 947V69Q57 66 65 16Z" fill="#fff" stroke="#005b2b" stroke-width="10"/>
+<path d="M81 34H1369Q1372 74 1415 86V930Q1373 943 1368 987H84Q77 943 34 932V87Q75 75 81 34Z" fill="none" stroke="#075e30" stroke-width="3"/>
+<g>
+<path d="M207 109Q229 88 289 70Q325 35 345 45Q400 62 471 109Z" fill="#060606" stroke="#050505" stroke-width="3"/>
+<path d="M224 103Q290 92 340 66Q394 82 456 103M308 65Q324 48 344 53L365 63" fill="none" stroke="#fff" stroke-width="5"/>
+<path d="M178 113H507Q506 130 491 132H191Q180 132 178 113ZM192 133H490L489 149H198Z" fill="#fff" stroke="#111" stroke-width="4"/>
+<path d="M205 137H488L487 145H205Z" fill="#00873b"/>
+<text x="184" y="197" font-family="Arial,Helvetica,sans-serif" font-size="54" font-weight="900" letter-spacing="-1.6" fill="#050505">POLISP</text>
+<circle cx="406" cy="179" r="24" fill="#ffda00"/><path d="M391 200l-12 16 11 2 10-17" fill="#00a43d"/>
+<text x="430" y="197" font-family="Arial,Helvetica,sans-serif" font-size="54" font-weight="900" letter-spacing="-1.6" fill="#050505">RT</text>
+<text x="217" y="239" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="850" letter-spacing=".7" fill="#050505">TABLE TENNIS</text>
+</g>
+<path d="M949 94H1375L1359 130L1375 165H950L969 130Z" fill="#ffd538" stroke="#00612e" stroke-width="4"/>
+<g fill="#f3bd0a" stroke="#f3bd0a">
+<path d="M168 370Q106 346 111 290" fill="none" stroke-width="3"/>
+<ellipse cx="127" cy="276" rx="8" ry="18" transform="rotate(28 127 276)"/><ellipse cx="113" cy="293" rx="8" ry="19" transform="rotate(-10 113 293)"/>
+<ellipse cx="144" cy="296" rx="8" ry="19" transform="rotate(36 144 296)"/><ellipse cx="116" cy="319" rx="8" ry="20" transform="rotate(-28 116 319)"/>
+<ellipse cx="148" cy="327" rx="8" ry="19" transform="rotate(49 148 327)"/><ellipse cx="128" cy="347" rx="9" ry="19" transform="rotate(-45 128 347)"/>
+<ellipse cx="150" cy="361" rx="8" ry="18" transform="rotate(-63 150 361)"/>
+</g>
+<g fill="#f3bd0a" stroke="#f3bd0a" transform="translate(1491 0) scale(-1 1)">
+<path d="M168 370Q106 346 111 290" fill="none" stroke-width="3"/>
+<ellipse cx="127" cy="276" rx="8" ry="18" transform="rotate(28 127 276)"/><ellipse cx="113" cy="293" rx="8" ry="19" transform="rotate(-10 113 293)"/>
+<ellipse cx="144" cy="296" rx="8" ry="19" transform="rotate(36 144 296)"/><ellipse cx="116" cy="319" rx="8" ry="20" transform="rotate(-28 116 319)"/>
+<ellipse cx="148" cy="327" rx="8" ry="19" transform="rotate(49 148 327)"/><ellipse cx="128" cy="347" rx="9" ry="19" transform="rotate(-45 128 347)"/>
+<ellipse cx="150" cy="361" rx="8" ry="18" transform="rotate(-63 150 361)"/>
+</g>
+<text x="745" y="351" font-size="113" font-weight="900" font-family="Georgia,Times New Roman,serif" fill="#062c13" text-anchor="middle" textLength="1090" lengthAdjust="spacingAndGlyphs">VOUCHER CADOU</text>
+<path d="M58 401H1393L1366 455L1394 510H59L94 455Z" fill="#ffd000"/>
+<path d="M76 401H1377L1344 455L1375 510H77L107 455Z" fill="url(#green)"/>
+<text x="745" y="474" font-size="64" font-family="Arial,Helvetica,sans-serif" font-style="italic" font-weight="800" fill="#fff" text-anchor="middle" textLength="1198" lengthAdjust="spacingAndGlyphs">1 antrenament gratuit de tenis de masă</text>
+<rect x="121" y="534" width="1205" height="111" rx="29" fill="#fff" stroke="#005e32" stroke-width="4"/>
+<text x="178" y="604" fill="#050505" font-family="Georgia,Times New Roman,serif" font-weight="850" font-size="62">Nume:</text>
+<line x1="381" y1="613" x2="1270" y2="613" stroke="#050505" stroke-width="3.5"/>
+<path d="M290 704H448M998 704H1148" stroke="#f7ca12" stroke-width="6"/>
+<g transform="translate(476 672)" fill="none" stroke="#005e32" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="7" width="57" height="56" rx="9"/><path d="M0 24H57M14 0V15M43 0V15"/>
+<circle cx="15" cy="38" r="2" fill="#005e32"/><circle cx="29" cy="38" r="2" fill="#005e32"/><circle cx="43" cy="38" r="2" fill="#005e32"/><circle cx="15" cy="51" r="2" fill="#005e32"/><circle cx="29" cy="51" r="2" fill="#005e32"/>
+</g>
+<text x="564" y="713" font-size="40" font-style="italic" font-family="Arial,Helvetica,sans-serif" font-weight="600" fill="#050505">Programare necesară</text>
+<path d="M94 769Q89 768 86 777Q84 790 96 805Q106 816 117 815Q123 813 129 803L113 789L105 796Q99 792 99 784L106 777Z" fill="#008a41"/>
+<text x="152" y="803" font-size="38" font-family="Arial,Helvetica,sans-serif" fill="#000"><tspan font-weight="800">Contact: </tspan>0766714482, Cozmin</text>
+<path d="M108 830C94 830 84 839 84 852C84 870 108 898 108 898C108 898 132 870 132 852C132 839 122 830 108 830ZM108 843A9 9 0 1 1 108 861A9 9 0 0 1 108 843Z" fill="#008443"/>
+<text x="154" y="869" font-size="37" font-family="Arial,Helvetica,sans-serif" fill="#000"><tspan font-weight="800">Locație: </tspan>PoliSport-TT, Universitatea</text>
+<text x="154" y="912" font-size="36" font-family="Arial,Helvetica,sans-serif" fill="#000">Politehnica din București</text>
+<path d="M35 919Q210 1023 579 983Q671 978 773 949L923 908Q697 999 609 998H86L36 968Z" fill="#0b9041"/>
+<path d="M244 992Q566 1003 820 927L965 871Q699 979 608 998H245Z" fill="#ffd000"/>
+<path d="M643 998L1062 843L1437 744V983L1407 999Z" fill="#00853c"/>
+<path d="M659 998L1160 818M1081 918L1430 792" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1027 771L1436 733V858L1028 875Z" fill="#fff" stroke="#09592e" stroke-width="7"/>
+<path d="M1040 784L1422 750V845L1040 863Z" fill="url(#grid)" stroke="#086634" stroke-width="3"/>
+<rect x="1021" y="772" width="17" height="88" rx="4" fill="#006d33"/>
+<g transform="translate(251 172) scale(.8) rotate(30 1251 868)">
+<path d="M1272 908L1319 1063L1365 1056L1315 900" fill="#53301c" stroke="#302317" stroke-width="5"/>
+<path d="M1280 909L1332 1055L1353 1052L1305 906" fill="url(#wood)"/>
+<line x1="1298" y1="930" x2="1346" y2="1050" stroke="#412613" stroke-width="6"/>
+<ellipse cx="1244" cy="867" rx="124" ry="99" fill="#efcb7a" stroke="#2b2116" stroke-width="10"/>
+<ellipse cx="1244" cy="859" rx="117" ry="91" fill="url(#rubber)" stroke="#fff0c8" stroke-width="5"/>
+<path d="M1151 848Q1224 776 1315 829" stroke="#fa777c" stroke-width="3" fill="none" opacity=".5"/>
+</g>
+<circle cx="1125" cy="924" r="30" fill="#f9fafa" stroke="#d8e6e3" stroke-width="4"/>
+<path d="M65 16H1386Q1389 60 1433 69V947Q1392 949 1386 1005H64Q64 958 16 947V69Q57 66 65 16Z" fill="none" stroke="#005b2b" stroke-width="10"/>
+<path d="M81 34H1369Q1372 74 1415 86V930Q1373 943 1368 987H84Q77 943 34 932V87Q75 75 81 34Z" fill="none" stroke="#075e30" stroke-width="3"/>
+</svg>
