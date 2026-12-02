@@ -1,6 +1,7 @@
 import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
+import {assembleModular} from "./modular-library.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 
 function validate(buffer){
@@ -38,9 +39,13 @@ export function createGalleryViewer(host,notify){
  async load(source){
  const n=++token;abort?.abort();abort=new AbortController();clear();notify({status:"loading",error:"",clips:[],bones:0,triangles:0});queue();
  try{
+ let gltf;
+ if(source&&typeof source==="object"&&"parts" in source){gltf=await assembleModular(loader,source.parts)}
+ else{
  const buffer=typeof source==="string"?await fetch(source,{signal:abort.signal}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.arrayBuffer()}):await source.arrayBuffer();
  if(buffer.byteLength>50*1024*1024)throw Error("Limita este 50 MB per model.");
- validate(buffer);const gltf=await loader.parseAsync(buffer,"");
+ validate(buffer);gltf=await loader.parseAsync(buffer,"");
+ }
  if(disposed||n!==token){dispose(gltf.scene);return}
  model=gltf.scene;model.updateMatrixWorld(true);
  let triangles=0;const joints=new Set();

@@ -1,9 +1,9 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import styles from "./lab.module.css";
+import catalog from "../../../components/arcade3d/modular-catalog";
 const sources=[
- {id:"modular-male",family:"Quaternius Modular",label:"Masculin · hanorac",file:"modular-male.glb"},
- {id:"modular-female",family:"Quaternius Modular",label:"Feminin · casual",file:"modular-female.glb"},
+ ...catalog.map(r=>({id:r.id,family:"Quaternius Modular",label:(r.sex==="male"?"Masculin":"Feminin")+" · "+r.label,file:r.id+".glb"})),
  {id:"kenney-male",family:"Kenney Mini",label:"Masculin · A",file:"kenney-male.glb"},
  {id:"kenney-female",family:"Kenney Mini",label:"Feminin · A",file:"kenney-female.glb"}
 ] as const;
@@ -29,7 +29,7 @@ function CompareSlot({label,id,setId,rotation,portrait,onFavorite}:{label:string
  </article>
 }
 export default function CompareGallery(){
- const [a,setA]=useState<string>("modular-male"),[b,setB]=useState<string>("kenney-male"),[rotation,setRotation]=useState(12),[portrait,setPortrait]=useState(false),[favorite,setFavorite]=useState("");
+ const [a,setA]=useState<string>("modular-male"),[b,setB]=useState<string>("modular-female"),[rotation,setRotation]=useState(12),[portrait,setPortrait]=useState(false),[favorite,setFavorite]=useState("");
  useEffect(()=>{try{setFavorite(localStorage.getItem("polisport-avatar-gallery-favorite")??"")}catch{}},[]);
  function choose(label:string){setFavorite(label);try{localStorage.setItem("polisport-avatar-gallery-favorite",label)}catch{}}
  return <section><div className={styles.compareTools}><div><b>Compară două modele 3D reale</b><small>Același fundal, lumină, unghi și înălțime normalizată.</small></div><div className={styles.compareButtons}><button type="button" aria-pressed={!portrait} onClick={()=>setPortrait(false)}>Corp întreg</button><button type="button" aria-pressed={portrait} onClick={()=>setPortrait(true)}>Portret</button></div><label>Rotire comună · {rotation}°<input type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(Number(e.target.value))}/></label></div>

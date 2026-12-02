@@ -34,3 +34,7 @@ const {verifyModularModel}=await import("../components/arcade3d/modular-player.j
 for(const profile of [...variants,{...base,avatar:{...base.avatar,hair:"long"},clothes:"hoodie"},{...base,avatar:{...base.avatar,sex:"female",hair:"curly"},clothes:"jersey"}])console.log("[modular smoke]",JSON.stringify(await verifyModularModel(profile)));
 for(const profile of [{...base,clothes:"jersey"},{...base,clothes:"jersey",avatar:{...base.avatar,sex:"female"}},{...base,previewOutfit:"punk"},{...base,previewOutfit:"beach",avatar:{...base.avatar,sex:"female"}}])console.log("[modular wardrobe smoke]",JSON.stringify(await verifyModularModel(profile)));
 console.log("[modular smoke] PASS: fixed wrist-local paddle grip, contact pose, original outfits and accessories.");
+
+const {verifyModularLibrary}=await import("../components/arcade3d/modular-library.js");
+const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
+await verifyModularLibrary(new GLTFLoader());
