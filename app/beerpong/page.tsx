@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabaseClient";
 import Competition from "./Competition";
 import PracticeMode from "./PracticeMode";
 import ArcadeStudio from "./ArcadeStudio";
-import {arcade,defaultProfile,localAvatar,rememberAvatarParts,restoreAvatarParts,type ArcadeProfile} from "../../lib/arcade";
+import {arcade,defaultProfile,type ArcadeProfile} from "../../lib/arcade";
 import BeerPongArtwork from "../../components/BeerPongArtwork";
 import EditionForm from "./EditionForm";
 import styles from "./raffle.module.css";
@@ -54,7 +54,7 @@ function CompetitionHub() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
-  useEffect(()=>{if(!authReady)return;let active=true;setArcadeState(null);setArcadeError("");if(!uid){setArcadeState({owner:null,profile:{...defaultProfile,avatar:restoreAvatarParts(null,localAvatar())}})}else void arcade<ArcadeProfile>("view").then(profile=>{if(active)setArcadeState({owner:uid,profile:{...profile,avatar:restoreAvatarParts(uid,profile.avatar)}})}).catch(e=>{if(active)setArcadeError(e instanceof Error?e.message:String(e))});return()=>{active=false}},[uid,authReady,arcadeReload]);
+  useEffect(()=>{if(!authReady)return;let active=true;setArcadeState(null);setArcadeError("");if(!uid){setArcadeState({owner:null,profile:defaultProfile})}else void arcade<ArcadeProfile>("view").then(profile=>{if(active)setArcadeState({owner:uid,profile})}).catch(e=>{if(active)setArcadeError(e instanceof Error?e.message:String(e))});return()=>{active=false}},[uid,authReady,arcadeReload]);
   const profile=arcadeState?.owner===uid?arcadeState?.profile:null;
   const updateProfile=useCallback((profile:ArcadeProfile)=>{if(profile.avatar.parts!==undefined)rememberAvatarParts(uid,profile.avatar);setArcadeState({owner:uid,profile:{...profile,avatar:restoreAvatarParts(uid,profile.avatar)}})},[uid]);
   useEffect(() => {
@@ -103,13 +103,13 @@ function CompetitionHub() {
         </div>
         <span className={styles.heroKicker}>POLISPORT · COMPETIȚIE INTERACTIVĂ</span>
         <h1>Competiție <span>BeerPong</span></h1>
-        <p className={styles.heroSubtitle}>Țintește halba, lovește mingea cu paleta și câștigă puncte Arcade în demo. Personalizează avatarul, deblochează echipamente și concurează pentru vouchere!</p>
+        <p className={styles.heroSubtitle}>Țintește halba, lovește mingea cu paleta și câștigă puncte Arcade în demo. Deblochează palete și concurează pentru vouchere!</p>
         <div className={styles.heroHighlights}>
           <span>◎ Țintește</span><span>🏓 Lovește</span><span>★ Câștigă puncte</span>
         </div>
         <div className={styles.heroActions}>
           <a href="#demo" className={styles.heroPrimary}>Joacă demo gratuit <span aria-hidden="true">↘</span></a>
-          <a href="#arcade" className={styles.heroSecondary}>Avatar & magazin</a>
+          <a href="#arcade" className={styles.heroSecondary}>Palete și puncte</a>
           <a href="#editii" className={styles.heroSecondary}>Competiții și clasamente</a>
         </div>
       </div>

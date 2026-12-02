@@ -1,7 +1,0 @@
-# Avatar comparison gallery
-Preview-only route /beerpong/avatar-lab. Four original self-contained rigged GLBs from CC0 collections, pinned and Git blob hash verified at build.
-- Quaternius Ultimate Modular Characters and Ultimate Modular Women: https://quaternius.com/packs/ultimatemodularcharacters.html and https://quaternius.com/packs/ultimatemodularwomen.html. Converted GLBs from LuanDucate/Ducz.CharacterCreator@fcd215b58eec5c9ed97d0ba5f696d0e7dc085e08 (README attribution confirms CC0). Male/Casual_Hoodie, Female/Casual. No upstream app code.
-- Kenney Mini Characters: https://kenney.nl/assets/mini-characters, CC0. Mirror Mathis-14/mantra-raise-hackathon@8a02870da4678e74bd155b6f5e5eac42638f9c4a; male-a and female-a.
-Both families use the same normalized full-body scale, lighting and shared rotation controls. GLB local import (50 MB, embedded dependencies, standard or meshopt) allows privately comparing other candidates; Draco and KTX2 are explicitly rejected. External pack links are references only. No paid assets acquired, no DB writes, no changes to game actor. Favorite is local only. Original Superhero portrait lab remains accessible. Build verifies asset structure, bones/skins and animation metadata, not visual WebGL output.
-
-Kenney original GLBs reference Textures/colormap.png. The pinned original PNG (Git blob 166a545e0e6fda582acc5b6475643acba1288bd7) is embedded as a data URI during build; no geometry, skin or animation changes.

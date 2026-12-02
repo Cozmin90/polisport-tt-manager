@@ -1,16 +1,10 @@
-"use client";
-import { memo,useState } from "react";
-import Avatar3D,{type Avatar3DStatus} from "../../components/Avatar3D";
-import arcadeStyles from "./arcade.module.css";
-import { AvatarSprite } from "../../components/ArcadeAvatar";
-import { defaultProfile,type ArcadeProfile } from "../../lib/arcade";
+import { memo } from "react";
 
 export type Point = [number, number];
 export type Avatar = "male" | "female";
 
 type SceneProps = {
-  profile?: ArcadeProfile;
-  precision?: boolean;
+  avatar: Avatar;
   hits: number;
   lean: number;
   release: number;
@@ -21,6 +15,21 @@ type SceneProps = {
   wallImpactY?: number;
   landed: boolean;
 };
+
+// The portraits share a 768 × 1024 source coordinate system. Anchor each palm
+// below the ball and rotate the forearm about its own elbow on release.
+const portraits = {
+  male: {
+    image: "/tombola/student.webp", palmX: 142, palmY: 504,
+    elbowX: 329, elbowY: 602, armEnd: 343,
+    face: "M296 108 Q327 86 353 103 Q367 120 373 142 Q384 122 405 131 Q435 130 434 157 Q432 177 412 183 L444 230 L414 259 L370 275 L352 242 Q320 250 301 238 Q291 232 295 212 L291 200 L291 191 L278 183 Q273 178 280 168 L293 148 Z",
+  },
+  female: {
+    image: "/tombola/studenta.webp", palmX: 160, palmY: 504,
+    elbowX: 357, elbowY: 608, armEnd: 373,
+    face: "M368 124 Q384 149 408 162 Q425 176 441 197 Q444 188 461 181 Q486 171 495 190 Q502 211 483 226 L474 231 Q484 259 515 282 L475 314 L438 330 L417 278 Q384 290 361 274 Q350 266 355 249 L351 240 L353 227 L340 218 Q335 213 342 205 L356 191 Q354 159 368 124Z",
+  },
+} as const;
 
 const Room = memo(function Room() {
   return <>
@@ -36,6 +45,29 @@ const Room = memo(function Room() {
   </>;
 });
 
+function Student({ avatar, hits, lean, release }: Pick<SceneProps,"avatar"|"hits"|"lean"|"release">) {
+  const person = portraits[avatar];
+  const sick = hits > 5;
+  return <g data-complexion={sick ? "green" : "normal"} transform={`translate(548 244) rotate(${lean}) scale(.225) translate(${-person.palmX} ${-person.palmY})`}>
+    <defs>
+      <image id="mug-person" href={person.image} width="768" height="1024"/>
+      <mask id="mug-face" maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
+        <path d={person.face} fill="white" filter="url(#mug-soft-edge)"/>
+      </mask>
+      <clipPath id="mug-forearm"><rect x="25" y="447" width={person.armEnd-25} height="217"/></clipPath>
+      <mask id="mug-body" maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
+        <rect width="768" height="1024" fill="white"/>
+        <rect x="25" y="447" width={person.armEnd-40} height="217" fill="black"/>
+      </mask>
+    </defs>
+    <use href="#mug-person" mask="url(#mug-body)"/>
+    {sick && <g mask="url(#mug-face)"><use href="#mug-person" filter="url(#mug-green-skin)"/></g>}
+    <g transform={`rotate(${release * 22} ${person.elbowX} ${person.elbowY})`}>
+      <use href="#mug-person" clipPath="url(#mug-forearm)"/>
+    </g>
+  </g>;
+}
+
 function BeerMug({ x }: { x: number }) {
   return <g transform={`translate(${x} 250)`}>
     <ellipse cx="5" cy="50" rx="25" ry="2.6" fill="#4b3524" opacity=".29"/>
@@ -43,9 +75,8 @@ function BeerMug({ x }: { x: number }) {
   </g>;
 }
 
-export default function MugCourt({ profile=defaultProfile, precision, hits, lean, release, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
-  const [avatarStatus,setAvatarStatus]=useState<Avatar3DStatus>("loading");
-  return <div className={arcadeStyles.gameScene}><svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
+export default function MugCourt({ avatar, hits, lean, release, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
+  return <svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-wall-shadow"><stop stopColor="#33271c" stopOpacity=".3"/><stop offset="1" stopColor="#49392b" stopOpacity="0"/></linearGradient>
       <pattern id="mug-masonry" width="16" height="48" patternUnits="userSpaceOnUse">
@@ -62,10 +93,7 @@ export default function MugCourt({ profile=defaultProfile, precision, hits, lean
       </filter>
     </defs>
     <Room/>
-    {avatarStatus==="error"&&<g transform="translate(553.25 251.65) scale(1.05)"><AvatarSprite profile={profile} sick={hits>5} lean={lean} release={release}/></g>}
-    </svg>
-    <div className={arcadeStyles.gameActor}><Avatar3D mode="game" profile={profile} lean={lean} release={release} sick={hits>5} onStatus={setAvatarStatus}/></div>
-    <svg viewBox="0 0 680 340" aria-hidden="true" className={arcadeStyles.gameForeground}>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release}/>
     <g>
       <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
       <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>
@@ -75,8 +103,8 @@ export default function MugCourt({ profile=defaultProfile, precision, hits, lean
     </g>
     {mug !== undefined && <BeerMug x={mug}/>}
     {wallImpactY !== undefined && <path d={`M18 ${wallImpactY-5}l6-4m-6 10 8 2m-7 2 4 5`} fill="none" stroke="#fff0bf" strokeWidth="1.6" strokeLinecap="round"/>}
-    {guide && <polyline fill="none" stroke={precision?"#137a54":"#514332"} opacity=".9" points={guide} strokeWidth={precision?"2.5":"1.8"} strokeDasharray="3 5" strokeLinecap="round"/>}
+    {guide && <polyline fill="none" stroke="#514332" opacity=".8" points={guide} strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
     {trail.length > 1 && <polyline fill="none" points={trail.map(p=>p.join(",")).join(" ")} stroke="#fff4d1" opacity=".75" strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
     <circle cx={ball[0]} cy={ball[1]} r="6" fill="url(#mug-ball)" stroke="#795015" strokeWidth=".85" opacity={landed ? .6 : 1}/>
-  </svg>{avatarStatus==="loading"&&<span className={arcadeStyles.gameAvatarNotice}>Avatar 3D…</span>}{avatarStatus==="error"&&<span className={arcadeStyles.gameAvatarNotice}>Mod 2D · WebGL indisponibil</span>}</div>;
+  </svg>;
 }

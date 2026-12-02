@@ -162,9 +162,9 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   return <div className={styles.game}>
     <h3>Țintește halba cu paleta</h3>
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
-    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă echipamentul</a></div>
+    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
     <div className={styles.court}>
-      <MugCourt profile={shotProfile} precision={currentSpecial==="precision"} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
+      <MugCourt avatar="male" hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
         ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}
         landed={(phase === "done" || phase === "loading") && Boolean(flight?.score)}/>
       <div className={styles.hud}>

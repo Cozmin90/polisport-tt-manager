@@ -43,10 +43,3 @@ next-env.d.ts
 # Visual Studio
 .vs/
 .vscode/
-
-# verified model pack generated at build time
-/public/arcade3d/v1/
-
-/public/arcade3d/quaternius-v1/
-
-/public/arcade3d/gallery-v1/
