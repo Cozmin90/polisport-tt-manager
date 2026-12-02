@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { memo, useId } from "react";
+import {strokePose,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
 export type Avatar = "male" | "female";
@@ -8,6 +9,7 @@ type SceneProps = {
   hits: number;
   lean: number;
   release: number;
+  paddle?: string;
   mug?: number;
   ball: Point;
   trail: Point[];
@@ -16,8 +18,8 @@ type SceneProps = {
   landed: boolean;
 };
 
-// The portraits share a 768 × 1024 source coordinate system. Anchor each palm
-// below the ball and rotate the forearm about its own elbow on release.
+// The portrait has an empty palm. Draw the racket in its local hand frame,
+// then rotate the forearm, hand and racket together around the elbow.
 const portraits = {
   male: {
     image: "/tombola/student.webp", palmX: 142, palmY: 504,
@@ -45,25 +47,46 @@ const Room = memo(function Room() {
   </>;
 });
 
-function Student({ avatar, hits, lean, release }: Pick<SceneProps,"avatar"|"hits"|"lean"|"release">) {
-  const person = portraits[avatar];
-  const sick = hits > 5;
-  return <g data-complexion={sick ? "green" : "normal"} transform={`translate(548 244) rotate(${lean}) scale(.225) translate(${-person.palmX} ${-person.palmY})`}>
+function Paddle({x,y,kind="classic"}:{x:number;y:number;kind?:string}){
+ const rubber=kind==="control"?"#237c59":kind==="speed"?"#d66b32":"#b93139";
+ return <g transform={`translate(${x} ${y}) rotate(-18)`} data-paddle="held">
+   <path d="M0 13V-40" stroke="#67472f" strokeWidth="17" strokeLinecap="round"/>
+   <path d="M0 11V-40" stroke="#c29862" strokeWidth="12" strokeLinecap="round"/>
+   <path d="M-3 9V-35" stroke="#e1be86" strokeWidth="2.5" strokeLinecap="round"/>
+   <ellipse cx="0" cy="-79" rx="39" ry="48" fill="#795638" transform="translate(2 2)"/>
+   <ellipse cx="0" cy="-79" rx="38" ry="47" fill="#d4aa73"/>
+   <ellipse cx="0" cy="-80" rx="34.5" ry="43.5" fill={rubber}/>
+   <path d="M-25 -102Q-18 -117 1 -118" stroke="#fff" strokeWidth="2.5" opacity=".3" fill="none" strokeLinecap="round"/>
+   <path d="M-9 -4Q0 -11 9 -3M-8 3Q0 -3 8 3" fill="none" stroke="#8e563d" strokeWidth="8" strokeLinecap="round" opacity=".7"/>
+   <path d="M-9 -6Q0 -13 9 -5M-8 1Q0 -5 8 1" fill="none" stroke="#d6a17c" strokeWidth="6" strokeLinecap="round"/>
+ </g>;
+}
+function Student({ avatar, hits, lean, release, paddle }: Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">) {
+  const person=portraits[avatar],sick=hits>5;
+  const uid=useId().replace(/:/g,"");
+  const personId=uid+"-person",faceId=uid+"-face",armId=uid+"-arm",bodyId=uid+"-body";
+  const ms=release*STROKE_DURATION_MS,pose=strokePose(ms);
+  // Fade sway around contact, keeping the launch point (548,238) fixed.
+  const contactFade=Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/72);
+  // Retain a small overlap at the elbow so the skin/sleeve seam never opens.
+  const armPath=`M20 438H${person.armEnd-17}Q${person.armEnd+17} 485 ${person.armEnd+9} 555L${person.armEnd+11} 675H20Z`;
+  return <g data-complexion={sick?"green":"normal"} transform={`translate(${565+pose.body} 255) rotate(${lean*.34*contactFade}) scale(.225) translate(${-person.palmX} ${-person.palmY})`}>
     <defs>
-      <image id="mug-person" href={person.image} width="768" height="1024"/>
-      <mask id="mug-face" maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
+      <image id={personId} href={person.image} width="768" height="1024"/>
+      <mask id={faceId} maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
         <path d={person.face} fill="white" filter="url(#mug-soft-edge)"/>
       </mask>
-      <clipPath id="mug-forearm"><rect x="25" y="447" width={person.armEnd-25} height="217"/></clipPath>
-      <mask id="mug-body" maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
+      <clipPath id={armId}><path d={armPath}/></clipPath>
+      <mask id={bodyId} maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
         <rect width="768" height="1024" fill="white"/>
-        <rect x="25" y="447" width={person.armEnd-40} height="217" fill="black"/>
+        <path d={`M20 438H${person.elbowX-24}V675H20Z`} fill="black"/>
       </mask>
     </defs>
-    <use href="#mug-person" mask="url(#mug-body)"/>
-    {sick && <g mask="url(#mug-face)"><use href="#mug-person" filter="url(#mug-green-skin)"/></g>}
-    <g transform={`rotate(${release * 22} ${person.elbowX} ${person.elbowY})`}>
-      <use href="#mug-person" clipPath="url(#mug-forearm)"/>
+    <use href={"#"+personId} mask={`url(#${bodyId})`}/>
+    {sick&&<g mask={`url(#${faceId})`}><use href={"#"+personId} filter="url(#mug-green-skin)"/></g>}
+    <g transform={`rotate(${pose.arm} ${person.elbowX} ${person.elbowY})`} data-stroke-arm="true">
+      <use href={"#"+personId} clipPath={`url(#${armId})`}/>
+      <Paddle x={person.palmX} y={person.palmY} kind={paddle}/>
     </g>
   </g>;
 }
@@ -75,7 +98,7 @@ function BeerMug({ x }: { x: number }) {
   </g>;
 }
 
-export default function MugCourt({ avatar, hits, lean, release, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
+export default function MugCourt({ avatar, hits, lean, release, paddle, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
   return <svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-wall-shadow"><stop stopColor="#33271c" stopOpacity=".3"/><stop offset="1" stopColor="#49392b" stopOpacity="0"/></linearGradient>
@@ -93,7 +116,7 @@ export default function MugCourt({ avatar, hits, lean, release, mug, ball, trail
       </filter>
     </defs>
     <Room/>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release}/>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} paddle={paddle}/>
     <g>
       <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
       <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>

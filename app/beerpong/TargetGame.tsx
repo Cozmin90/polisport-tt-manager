@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import MugCourt, { type Point } from "./MugCourt";
 import { defaultProfile,specials,catalog,type ArcadeProfile,type ArcadeTable,type ArcadeFlight,type Special } from "../../lib/arcade";
 import { simulatePracticeFlight } from "../../lib/beerpongPractice";
+import {STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 import arcadeStyles from "./arcade.module.css";
 import styles from "./raffle.module.css";
 
@@ -122,10 +123,10 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       setNow(time);
       if (phase === "flying" && flight) {
         const last = flight.frames.length - 1;
-        const ms=Math.max(0,time-start);setStrokeMs(Math.min(ms,520));
-        const index = Math.max(0, Math.min(last, Math.floor((ms - 156) * .06)));
+        const ms=Math.max(0,time-start);setStrokeMs(Math.min(ms,STROKE_DURATION_MS));
+        const index = Math.max(0, Math.min(last, Math.floor((ms - STROKE_CONTACT_MS) * .06)));
         setFrame(index);
-        if (index === last && ms>=520) {
+        if (index === last && ms>=STROKE_DURATION_MS) {
           setHits(flight.hits);
           setMessage(shotMessage(flight)+(flight.drop?" Specială obținută: "+specials[flight.drop].name+"!":""));
           setPhase("done");
@@ -153,18 +154,18 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const dizziness = Math.round(100 * amplitude / 14);
   const preview=ready&&currentSpecial==="precision"&&table?.cups[0]!==undefined?simulatePracticeFlight(table.cups[0],actualAngle,actualPower).frames:undefined;
   const guide=preview?preview.slice(0,Math.max(2,Math.ceil(preview.length*.9))).filter((_,i)=>i%2===0).map(p=>p.join(",")).join(" "):ready?Array.from({length:guideCount},(_,i)=>{const t=i*.027;return [origin[0]-speed*Math.cos(radians)*t,origin[1]-speed*Math.sin(radians)*t+290*t*t].join(",")}).join(" "):undefined;
-  const ball = phase==="flying"&&strokeMs<156?origin:flight?.frames[frame] ?? origin;
-  const trail = flight?.frames.slice(Math.max(0, frame - 22), frame + 1) ?? [];
+  const ball = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?origin:flight?.frames[frame] ?? origin;
+  const trail = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?[]:flight?.frames.slice(Math.max(0, frame - 22), frame + 1)??[];
   // The ball reverses horizontally at its left limit (x=22). Show a brief impact there.
   const wallContact = flight?.wall_bounces ? trail.slice(-6).find(p => p[0] <= 25) : undefined;
-  const release = phase === "flying" ? Math.min(1,strokeMs/520) : 0;
+  const release = phase === "flying" ? Math.min(1,strokeMs/STROKE_DURATION_MS) : 0;
 
   return <div className={styles.game}>
     <h3>Țintește halba cu paleta</h3>
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
     <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
     <div className={styles.court}>
-      <MugCourt avatar="male" hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
+      <MugCourt avatar="male" paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
         ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}
         landed={(phase === "done" || phase === "loading") && Boolean(flight?.score)}/>
       <div className={styles.hud}>
