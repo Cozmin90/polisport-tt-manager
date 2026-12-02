@@ -46,3 +46,5 @@ next-env.d.ts
 
 # verified model pack generated at build time
 /public/arcade3d/v1/
+
+/public/arcade3d/quaternius-v1/

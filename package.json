@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/prepare-arcade-assets.mjs && next dev",
-    "build": "node scripts/prepare-arcade-assets.mjs && node tests/arcade3d-smoke.mjs && next build",
+    "dev": "node scripts/prepare-quaternius.mjs && node scripts/prepare-arcade-assets.mjs && next dev",
+    "build": "node scripts/prepare-quaternius.mjs && node scripts/prepare-arcade-assets.mjs && node tests/arcade3d-smoke.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test:avatar": "node tests/arcade3d-smoke.mjs"
