@@ -16,7 +16,16 @@ for(const [file,url,expected] of models){
  let b;try{b=await readFile(join(folder,file))}catch{}
  if(!b||gitHash(b)!==expected){for(let n=0;n<3;n++){try{const r=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error("HTTP "+r.status);b=Buffer.from(await r.arrayBuffer());if(gitHash(b)!==expected)throw Error("hash mismatch");break}catch(e){b=undefined;if(n===2)throw Error(file+": "+e.message);await new Promise(r=>setTimeout(r,500*(n+1)))}}}
  if(b.readUInt32LE(0)!==0x46546c67||b.readUInt32LE(4)!==2||b.readUInt32LE(8)!==b.length||b.readUInt32LE(16)!==0x4e4f534a)throw Error("Invalid GLB "+file);
- const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString());
+ const jsonLength=b.readUInt32LE(12);
+ const j=JSON.parse(b.subarray(20,20+jsonLength).toString());
+ if(file.startsWith("kenney-")){
+  const tex=await fetch(k+"Textures/colormap.png",{signal:AbortSignal.timeout(60000)});
+  if(!tex.ok)throw Error("Kenney palette HTTP "+tex.status);
+  const palette=Buffer.from(await tex.arrayBuffer());if(gitHash(palette)!=="166a545e0e6fda582acc5b6475643acba1288bd7")throw Error("Kenney palette hash mismatch");
+  for(const image of j.images??[])if(image.uri==="Textures/colormap.png")image.uri="data:image/png;base64,"+palette.toString("base64");
+  const original=Buffer.from(JSON.stringify(j));const padded=Buffer.concat([original,Buffer.alloc((4-original.length%4)%4,32)]);
+  const tail=b.subarray(20+jsonLength);const header=Buffer.from(b.subarray(0,20));header.writeUInt32LE(20+padded.length+tail.length,8);header.writeUInt32LE(padded.length,12);b=Buffer.concat([header,padded,tail]);
+ }
  if(!j.meshes?.length||!j.skins?.length||[...(j.buffers??[]),...(j.images??[])].some(x=>x.uri&&!x.uri.startsWith("data:")))throw Error("Model not self-contained/rigged: "+file);
  const row={file,license:"CC0-1.0",source:url,sha256:createHash("sha256").update(b).digest("hex"),bytes:b.length,meshes:j.meshes.length,skins:j.skins.length,animations:(j.animations??[]).map(x=>x.name??"Unnamed")};
  await writeFile(join(folder,file+".tmp"),b);await rename(join(folder,file+".tmp"),join(folder,file));manifest.push(row);
