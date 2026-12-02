@@ -18,6 +18,11 @@ const day = (date:string) => new Intl.DateTimeFormat("ro-RO",{weekday:"long",day
 const hour = (date:string) => new Intl.DateTimeFormat("ro-RO",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Bucharest"}).format(new Date(date));
 const active = (b:Booking) => ["PENDING","CONFIRMED"].includes(b.status);
 async function api<T>(action:string,payload:Record<string,unknown>={}):Promise<T>{
+ if(action==="issue_auto"){
+  const {data,error}=await supabase.rpc("training_voucher_auto",{action:"issue",payload});
+  if(error) throw new Error(error.message);
+  return data as T;
+ }
  const {data,error}=await supabase.rpc("training_portal",{action,payload});
  if(error) throw new Error(error.message);
  return data as T;
@@ -44,10 +49,49 @@ function PublishForm({run,busy}:{run:Run;busy:boolean}){
 }
 type Run=(action:string,payload:Record<string,unknown>,message:string)=>Promise<boolean>;
 function IssueForm({run,busy}:{run:Run;busy:boolean}){
- const [serial,setSerial]=useState(""),[mode,setMode]=useState("gift"),[query,setQuery]=useState(""),[players,setPlayers]=useState<Player[]>([]),[player,setPlayer]=useState(""),[searchError,setSearchError]=useState(""),[searching,setSearching]=useState(false);
+ const [mode,setMode]=useState("gift"),[query,setQuery]=useState(""),[players,setPlayers]=useState<Player[]>([]),[player,setPlayer]=useState(""),[searchError,setSearchError]=useState(""),[searching,setSearching]=useState(false);
+ const [nextSerial,setNextSerial]=useState<string|null>(null),[serialError,setSerialError]=useState(""),[serialRevision,setSerialRevision]=useState(0);
+ useEffect(()=>{
+  let alive=true;
+  async function loadNext(){
+   try{
+    const {data,error}=await supabase.rpc("training_voucher_auto",{action:"next",payload:{}});
+    if(error)throw new Error(error.message);
+    const serial=(data as {serial?:string}|null)?.serial;
+    if(!serial)throw new Error("Nu am putut determina următorul număr.");
+    if(alive){setNextSerial(serial);setSerialError("");}
+   }catch(e){
+    if(alive){setNextSerial(null);setSerialError(e instanceof Error?e.message:String(e));}
+   }
+  }
+  void loadNext();
+  return()=>{alive=false};
+ },[serialRevision]);
  async function search(){setSearching(true);setSearchError("");setPlayer("");try{setPlayers(await api<Player[]>("find_players",{query}));}catch(e){setSearchError(e instanceof Error?e.message:String(e));}finally{setSearching(false);}}
- async function submit(e:FormEvent){e.preventDefault();if(mode==="admin"&&!player)return; if(await run("issue",{serial,player:mode==="admin"?player:null},"Voucher creat. Codurile cadou apar în lista voucherelor emise.")){setSerial("");setPlayer("");setPlayers([]);setQuery("");}}
- return <form className={styles.form} onSubmit={submit}><h3>Emite un voucher</h3><label>Număr / etichetă<input required maxLength={100} value={serial} onChange={e=>setSerial(e.target.value)} placeholder="Ex. CADOU-006"/></label><label>Tip<select value={mode} onChange={e=>{setMode(e.target.value);setPlayer("")}}><option value="gift">Cadou, cu cod unic</option><option value="admin">Atribuit unui jucător</option></select></label>{mode==="admin"&&<><label>Caută jucător<input value={query} onChange={e=>{setQuery(e.target.value);setPlayer("");setPlayers([])}} placeholder="Nume (min. 2 caractere)"/></label><button type="button" className={styles.secondary} disabled={searching||query.trim().length<2} onClick={()=>void search()}>Caută</button>{searchError&&<p role="alert">{searchError}</p>}{players.length>0&&<label>Jucător<select required value={player} onChange={e=>setPlayer(e.target.value)}><option value="">Alege contul</option>{players.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}</>}<button disabled={busy||(mode==="admin"&&!player)}>Emite voucherul</button></form>;
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(!nextSerial||(mode==="admin"&&!player))return;
+  if(await run("issue_auto",{player:mode==="admin"?player:null},"Voucher emis. Numărul și codul de revendicare au fost generate automat.")){
+   setPlayer("");setPlayers([]);setQuery("");setNextSerial(null);setSerialRevision(n=>n+1);
+  }
+ }
+ return <form className={styles.form} onSubmit={submit}>
+  <h3>Emite un voucher</h3>
+  <label>Numărul următorului voucher (automat)
+   <input readOnly value={nextSerial??"Se verifică…"} aria-label="Număr voucher atribuit automat" />
+   <small>Numărul este stabilit de sistem la emitere, pornind de la ultimul număr folosit. Nu trebuie completat manual.</small>
+  </label>
+  {serialError&&<div role="alert" className={styles.error}>Nu am putut verifica numerotarea: {serialError} <button type="button" className={styles.secondary} onClick={()=>setSerialRevision(n=>n+1)}>Reîncearcă</button></div>}
+  <label>Tip<select value={mode} onChange={e=>{setMode(e.target.value);setPlayer("")}}><option value="gift">Cadou, cu cod unic</option><option value="admin">Atribuit unui jucător</option></select></label>
+  {mode==="admin"&&<>
+   <label>Caută jucător<input value={query} onChange={e=>{setQuery(e.target.value);setPlayer("");setPlayers([])}} placeholder="Nume (min. 2 caractere)"/></label>
+   <button type="button" className={styles.secondary} disabled={searching||query.trim().length<2} onClick={()=>void search()}>Caută</button>
+   {searchError&&<p role="alert">{searchError}</p>}
+   {players.length>0&&<label>Jucător<select required value={player} onChange={e=>setPlayer(e.target.value)}><option value="">Alege contul</option>{players.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+  </>}
+  <button disabled={busy||!nextSerial||(mode==="admin"&&!player)}>Emite voucherul {nextSerial?"nr. "+nextSerial:""}</button>
+  <small>La voucherele cadou, codul unic de revendicare va fi afișat în lista voucherelor emise. Acesta este diferit de numărul voucherului.</small>
+ </form>;
 }
 function ReserveForm({slot,vouchers,run,busy}:{slot:Slot;vouchers:Voucher[];run:Run;busy:boolean}){
  const [method,setMethod]=useState("standard"),[selected,setSelected]=useState(""),[code,setCode]=useState("");
