@@ -311,7 +311,7 @@ export async function verifyModularModel(profile){
  const m=await makeModel(profile);
  try{
  const height=m.headInfo.box.max.y,headSize=m.headInfo.box.getSize(new T.Vector3());
- if(m.bones.size!==61||height<1.5||height>2.1||headSize.x<.08||headSize.y<.10||m.clips<20||!m.skin.length||!m.top.length)throw Error("Invalid Modular rig/head/materials: "+JSON.stringify({height,bones:m.bones.size,head:headSize.toArray(),clips:m.clips,skin:m.skin.length,top:m.top.length}));
+ if(m.bones.size!==62||height<1.5||height>2.1||headSize.x<.08||headSize.y<.10||m.clips<20||!m.skin.length||!m.top.length)throw Error("Invalid Modular rig/head/materials: "+JSON.stringify({height,bones:m.bones.size,head:headSize.toArray(),clips:m.clips,skin:m.skin.length,top:m.top.length}));
  const state={profile,rotation:0,lean:0,release:0};
  const start=pose(m,"game",state).clone(),end=pose(m,"game",{...state,release:1}).clone();
  if(![...start.toArray(),...end.toArray()].every(Number.isFinite)||start.distanceTo(end)<.012)throw Error("Modular paddle pose failed");
