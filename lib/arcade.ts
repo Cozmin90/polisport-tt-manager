@@ -1,5 +1,15 @@
 import {supabase} from "./supabaseClient";
-export type AvatarConfig={sex:"male"|"female";hair:"short"|"long"|"curly"|"bun"|"bald";hairColor:"black"|"brown"|"blond"|"red"|"silver";beard:"none"|"stubble"|"full";skin:"light"|"medium"|"dark"};
+import modularCatalog from "../components/arcade3d/modular-catalog";
+export const avatarSlots=["head","body","legs","feet"] as const;
+export type AvatarSlot=(typeof avatarSlots)[number];
+export type AvatarParts=Partial<Record<AvatarSlot,string>>;
+export function validAvatarParts(sex:AvatarConfig["sex"],parts?:AvatarParts):AvatarParts{ return Object.fromEntries(avatarSlots.filter(s=>modularCatalog.some(r=>r.sex===sex&&r.id===parts?.[s])).map(s=>[s,parts?.[s]])); }
+export function presetAvatar(a:AvatarConfig,id:string):AvatarConfig{const row=modularCatalog.find(r=>r.id===id);if(!row)return a;const sex=row.sex==="female"?"female":"male";return {...a,sex,beard:sex==="female"?"none":a.beard,parts:Object.fromEntries(avatarSlots.map(s=>[s,id]))};}
+// Preview-only storage: the current server RPC strips unknown avatar fields.
+const previewKey=(owner:string|null)=>"polisport-modular-avatar-v2:"+ (owner??"guest");
+export function rememberAvatarParts(owner:string|null,a:AvatarConfig){try{localStorage.setItem(previewKey(owner),JSON.stringify({sex:a.sex,parts:validAvatarParts(a.sex,a.parts)}))}catch{}}
+export function restoreAvatarParts(owner:string|null,a:AvatarConfig):AvatarConfig{try{const saved=JSON.parse(localStorage.getItem(previewKey(owner))??"null");if(saved?.sex===a.sex)return {...a,parts:validAvatarParts(a.sex,saved.parts)}}catch{}return {...a,parts:validAvatarParts(a.sex,a.parts)}}
+export type AvatarConfig={sex:"male"|"female";hair:"short"|"long"|"curly"|"bun"|"bald";hairColor:"black"|"brown"|"blond"|"red"|"silver";beard:"none"|"stubble"|"full";skin:"light"|"medium"|"dark";parts?:AvatarParts};
 export type Special="freeze"|"sober"|"precision";
 export type ArcadeProfile={coins:number;earned:number;avatar:AvatarConfig;previewOutfit?:"punk"|"beach";inventory:string[];wood:string;rubber:string;clothes:string;glasses:boolean;cap:boolean;specials:Record<Special,number>;active_special:Special|null;remaining:number;hits:number};
 export const defaultAvatar:AvatarConfig={sex:"male",hair:"short",hairColor:"brown",beard:"none",skin:"medium"};

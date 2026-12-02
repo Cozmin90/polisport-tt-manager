@@ -2,7 +2,8 @@
 import {useId,useState} from "react";
 import Link from "next/link";
 import Avatar3D from "../../components/Avatar3D";
-import {catalog,type ArcadeProfile} from "../../lib/arcade";
+import modularCatalog from "../../components/arcade3d/modular-catalog";
+import {catalog,presetAvatar,type AvatarConfig,type ArcadeProfile} from "../../lib/arcade";
 import styles from "./arcade.module.css";
 
 type Item=(typeof catalog)[number];
@@ -30,27 +31,29 @@ function GearArt({item}:{item:Item}){
 }
 function stat(item:Item){switch(item.id){case "control":return "Ghid extins";case "speed":return "Putere 120%";case "classic":return "Putere 100%";default:return "Aspect cosmetic"}}
 
-export default function GearLocker({mode,profile,signedIn,busy,mutate}:{mode:"shop"|"inventory";profile:ArcadeProfile;signedIn:boolean;busy:boolean;mutate:Mutate}){
+export default function GearLocker({mode,profile,signedIn,busy,mutate,saveAvatar}:{mode:"shop"|"inventory";profile:ArcadeProfile;signedIn:boolean;busy:boolean;mutate:Mutate;saveAvatar:(a:AvatarConfig)=>Promise<void>}){
  const [category,setCategory]=useState<Kind|"all">("all"),[selected,setSelected]=useState<string|null>(null),[rotation,setRotation]=useState(12),[tryOutfit,setTryOutfit]=useState<"punk"|"beach"|null>(null);
+ const [character,setCharacter]=useState("");
+ const characterAvatar=character?presetAvatar(profile.avatar,character):null;
  const available=catalog.filter(i=>mode==="inventory"?owned(profile,i):true);
  const filtered=available.filter(i=>category==="all"||i.kind===category);
  const focus=available.find(i=>i.id===selected)??null;
- const active={...preview(profile,focus),previewOutfit:tryOutfit??undefined};
+ const active={...preview(profile,focus),...(characterAvatar?{avatar:characterAvatar}:{}),previewOutfit:tryOutfit??undefined};
  const total=catalog.filter(i=>owned(profile,i)).length;
  const loadout=catalog.filter(i=>equipped(profile,i));
  return <div className={styles.locker}>
  <div className={styles.lockerTop}><div><span className={styles.kicker}>{mode==="inventory"?"COLECȚIA TA":"POLISPORT GEAR SHOP"}</span><h3>{mode==="inventory"?"Inventar personal":"Magazin de echipamente"}</h3><p className={styles.details}>{mode==="inventory"?"Selectează un articol pentru previzualizare și echipare.":"Încearcă aspectul înainte de cumpărare. Punctele se consumă doar la confirmarea achiziției."}</p></div><div className={styles.collection}><strong>{total}/{catalog.length}</strong><small>articole deținute</small><progress max={catalog.length} value={total}/></div></div>
  <div className={styles.lockerLayout}>
- <aside className={styles.loadout}><div className={styles.loadoutHeader}><span>{focus||tryOutfit?"PREVIZUALIZARE":"ECHIPAMENT ACTIV"}</span>{(focus||tryOutfit)&&<button type="button" onClick={()=>{setSelected(null);setTryOutfit(null)}}>Revino</button>}</div><div className={styles.loadoutAvatar}><Avatar3D profile={active} fullBody rotation={rotation}/></div><div className={styles.loadoutRotation}><label>Rotire <span>{rotation}°</span><input aria-label="Rotire echipament pe avatar" type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(Number(e.target.value))}/></label></div><div className={styles.loadoutDetails}><strong>{tryOutfit?(tryOutfit==="punk"?"Ținută Punk":"Ținută casual alternativă"):focus?.name??"Jucătorul tău"}</strong><small>{focus||tryOutfit?"Previzualizare locală · nu schimbă inventarul":"Setul echipat în acest moment"}</small><div className={styles.loadoutChips}>{loadout.map(i=><span key={i.id}>{i.name}</span>)}</div></div></aside>
+ <aside className={styles.loadout}><div className={styles.loadoutHeader}><span>{focus||tryOutfit||character?"PREVIZUALIZARE":"ECHIPAMENT ACTIV"}</span>{(focus||tryOutfit||character)&&<button type="button" onClick={()=>{setSelected(null);setTryOutfit(null);setCharacter("")}}>Revino</button>}</div><div className={styles.loadoutAvatar}><Avatar3D profile={active} fullBody rotation={rotation}/></div><div className={styles.loadoutRotation}><label>Rotire <span>{rotation}°</span><input aria-label="Rotire echipament pe avatar" type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(Number(e.target.value))}/></label></div><div className={styles.loadoutDetails}><strong>{character?modularCatalog.find(r=>r.id===character)?.label:tryOutfit?(tryOutfit==="punk"?"Ținută Punk":"Ținută casual alternativă"):focus?.name??"Jucătorul tău"}</strong><small>{focus||tryOutfit?"Previzualizare locală · nu schimbă inventarul":"Setul echipat în acest moment"}</small><div className={styles.loadoutChips}>{loadout.map(i=><span key={i.id}>{i.name}</span>)}</div></div></aside>
  <div className={styles.lockerItems}>
- {mode==="shop"&&<div className={styles.tryWardrobe}><strong>Probează ținute suplimentare 3D</strong><Link href="/beerpong/avatar-lab#modular-wardrobe">Deschide biblioteca completă · 21 personaje și 84 componente →</Link><small>Modele originale, gratuite pentru test vizual. Nu consumă puncte și nu modifică echipamentul salvat.</small><div className={styles.filters}><button type="button" aria-pressed={tryOutfit==="punk"} onClick={()=>{setSelected(null);setTryOutfit("punk")}}>Punk</button><button type="button" aria-pressed={tryOutfit==="beach"} onClick={()=>{setSelected(null);setTryOutfit("beach")}}>Casual alternativ</button><button type="button" aria-pressed={tryOutfit===null} onClick={()=>setTryOutfit(null)}>Echipament curent</button></div></div>}
+ {mode==="shop"&&<div className={styles.tryWardrobe}><strong>Personaje · 21 modele</strong><small>Acces gratuit în versiunea de test. Alege individual, rotește și aplică personajul.</small><label>Personaj<select value={character} onChange={e=>{setCharacter(e.target.value);setSelected(null);setTryOutfit(null)}}><option value="">Avatar curent</option>{["male","female"].map(sex=><optgroup key={sex} label={sex==="male"?"Masculin":"Feminin"}>{modularCatalog.filter(r=>r.sex===sex).map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</optgroup>)}</select></label><button type="button" disabled={!characterAvatar||busy} onClick={()=>{if(characterAvatar)void saveAvatar(characterAvatar)}}>Aplică personajul</button><Link href="/beerpong/avatar-lab#modular-wardrobe">Biblioteca 3D →</Link></div>}
  {(profile.rubber!=="standard"||profile.inventory.includes("grip")||profile.inventory.includes("fast"))&&<p className={styles.details}>Fețele vechi nu mai apar în magazin. Bonusurile și achizițiile anterioare sunt păstrate până la migrarea datelor.</p>}
  <div className={styles.filters} role="group" aria-label="Categorii echipament">{(["all",...kinds] as const).map(k=><button key={k} type="button" aria-pressed={category===k} onClick={()=>{setCategory(k);setSelected(null);setTryOutfit(null)}}>{k==="all"?"Toate":titles[k]}</button>)}</div>
  {filtered.length===0&&<div className={styles.emptyGear}>Nu ai încă articole în această categorie. Le poți debloca din magazin.</div>}
  <div className={styles.gearGrid}>{filtered.map(i=>{
  const has=owned(profile,i),on=equipped(profile,i),afford=profile.coins>=i.price;
  return <article className={styles.gearCard} key={i.id} data-selected={focus?.id===i.id} data-equipped={on}>
- <button type="button" className={styles.gearPreview} aria-pressed={focus?.id===i.id} aria-label={"Previzualizează "+i.name} onClick={()=>{setTryOutfit(null);setSelected(i.id)}}><GearArt item={i}/><span className={styles.gearTag}>{on?"ECHIPAT":has?"DEȚINUT":i.price+" ★"}</span></button>
+ <button type="button" className={styles.gearPreview} aria-pressed={focus?.id===i.id} aria-label={"Previzualizează "+i.name} onClick={()=>{setTryOutfit(null);setCharacter("");setSelected(i.id)}}><GearArt item={i}/><span className={styles.gearTag}>{on?"ECHIPAT":has?"DEȚINUT":i.price+" ★"}</span></button>
  <div className={styles.gearInfo}><small>{titles[i.kind]}</small><h4>{i.name}</h4><span className={styles.gearStat}>{stat(i)}</span><p>{i.description}</p></div>
  {on&&(i.kind==="glasses"||i.kind==="cap")?<button type="button" disabled={busy||!signedIn} onClick={()=>{setSelected(null);void mutate("equip",{kind:i.kind,item:"off"},"Accesoriu scos.")}}>Scoate</button>:on?<button type="button" disabled>Echipat</button>:has?<button type="button" disabled={busy||!signedIn} onClick={()=>void mutate("equip",{kind:i.kind,item:i.id},"Echipament selectat. Se aplică la următoarea minge.")}>Echipează</button>:<button type="button" disabled={busy||!signedIn||!afford} onClick={()=>{if(window.confirm("Cumperi "+i.name+" pentru "+i.price+" puncte Arcade?"))void mutate("buy",{item:i.id},"Articol cumpărat. Îl poți echipa din inventar.")}}>{!afford?"Puncte insuficiente":"Cumpără · "+i.price+" ★"}</button>}
  </article>})}</div></div></div></div>

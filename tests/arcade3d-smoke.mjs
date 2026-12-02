@@ -38,3 +38,6 @@ console.log("[modular smoke] PASS: fixed wrist-local paddle grip, contact pose, 
 const {verifyModularLibrary}=await import("../components/arcade3d/modular-library.js");
 const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
 await verifyModularLibrary(new GLTFLoader());
+const {default:characters}=await import("../components/arcade3d/modular-catalog.js");
+for(const row of characters){const profile={...base,avatar:{...base.avatar,sex:row.sex,beard:"none",parts:{head:row.id,body:row.id,legs:row.id,feet:row.id}}};await verifyModularModel(profile)}
+console.log("[configurator smoke] PASS: all 21 presets through the actual player renderer.");

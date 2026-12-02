@@ -2,6 +2,7 @@ import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
+import catalog from "./modular-catalog.js";
 const BASE="/arcade3d/gallery-v1/";
 const loader=new GLTFLoader();
 const headFiles={male:{short:"modular-male",long:"modular-male-casual2",curly:"modular-male-punk",bun:"modular-male-casual2",bald:"modular-male"},female:{short:"modular-female",long:"modular-female-adventurer",curly:"modular-female-punk",bun:"modular-female-adventurer",bald:"modular-female"}};
@@ -11,8 +12,8 @@ const hairColor={black:"#28242a",brown:"#58392b",blond:"#b89154",red:"#984a2f",s
 const shirtColors={shirt:"#557fa6",jersey:"#217b52",hoodie:"#52628b"};
 const skinColors={light:"#efc3a0",medium:"#bb8965",dark:"#79513a"};
 const norm=n=>n.toLowerCase().replace(/[^a-z0-9]/g,"");
-function choices(p){const sex=p.avatar.sex==="female"?"female":"male";return {head:headFiles[sex][p.avatar.hair]??headFiles[sex].short,outfit:extraOutfits[sex][p.previewOutfit]??outfitFiles[sex][p.clothes]??outfitFiles[sex].shirt}}
-function modelKey(p){const c=choices(p);return c.head+"/"+c.outfit}
+function choices(p){const sex=p.avatar.sex==="female"?"female":"male";const valid=id=>catalog.some(r=>r.sex===sex&&r.id===id)?id:null;const parts=p.avatar.parts??{};const outfit=valid(parts.body)??extraOutfits[sex][p.previewOutfit]??outfitFiles[sex][p.clothes]??outfitFiles[sex].shirt;return {head:valid(parts.head)??headFiles[sex][p.avatar.hair]??headFiles[sex].short,outfit,legs:valid(parts.legs)??outfit,feet:valid(parts.feet)??outfit}}
+function modelKey(p){const c=choices(p);return [c.head,c.outfit,c.legs,c.feet].join("/")}
 function eachMaterial(mesh,cb){for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material])if(m)cb(m)}
 function dispose(root){
  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
@@ -51,6 +52,12 @@ function makeCap(headInfo){
  mesh(g,fabric,group,c.x,baseY-.010,cz);
  const button=mesh(new T.SphereGeometry(.005,14,9),trim,group,c.x,baseY+crownH,cz);button.scale.y=.5;
  return group;
+}
+function makeBeard(info){
+ const {skinBox:box,eyes}=info,c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3()),group=new T.Group(),mat=standard("#58392b",.95);
+ const eyeY=eyes.getCenter(new T.Vector3()).y,chin=box.min.y+s.y*.16,y=Math.min(eyeY-s.y*.22,chin+s.y*.13);
+ const o=mesh(new T.SphereGeometry(1,16,10),mat,group,c.x,y,box.max.z-s.z*.08);o.scale.set(s.x*.31,s.y*.12,s.z*.13);
+ group.userData.mat=mat;group.userData.shape=o;return group;
 }
 function makePaddle(){
  const group=new T.Group();
@@ -152,8 +159,8 @@ function parts(gltf){
  if(!root||!skeleton||slots.size!==4)throw Error("Modular: missing root or four body parts");
  return {scene,armature,root,slots,skeleton};
 }
-function clonePart(source,base,group){
- const clone=source.slots.get("head").clone(true);
+function clonePart(source,base,slot){
+ const clone=source.slots.get(slot).clone(true);
  const byName=new Map(base.skeleton.bones.map(b=>[norm(b.name),b]));
  const skeleton=new T.Skeleton(source.skeleton.bones.map(b=>{const target=byName.get(norm(b.name));if(!target)throw Error("Incompatible head rig");return target}),source.skeleton.boneInverses.map(m=>m.clone()));
  clone.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();if(o.isSkinnedMesh)o.bind(skeleton,o.bindMatrix);o.frustumCulled=false}});
@@ -184,27 +191,24 @@ function headBounds(part){
  return {box,eyes,skinBox:skinBox.isEmpty()?box.clone():skinBox};
 }
 async function makeModel(profile){
- const c=choices(profile),urls=[c.outfit,...(c.head!==c.outfit?[c.head]:[])];
+ const c=choices(profile),urls=[...new Set([c.outfit,c.head,c.legs,c.feet])];
  const results=await Promise.allSettled(urls.map(f=>loader.loadAsync(BASE+f+".glb")));
  if(results.some(r=>r.status==="rejected")){for(const r of results)if(r.status==="fulfilled")dispose(r.value.scene);throw results.find(r=>r.status==="rejected").reason}
- const [outfitG,headG]=results.map(r=>r.value),group=new T.Group();group.add(outfitG.scene);
+ const sources=new Map(urls.map((id,i)=>[id,results[i].value]));const outfitG=sources.get(c.outfit),group=new T.Group();group.add(outfitG.scene);
  let headPart;
  try{
- const base=parts(outfitG);headPart=base.slots.get("head");
- // Keep the original body's rig and inverse bind matrices. Only the head
- // component is substituted with the corresponding original modular part.
- if(headG){
- const src=parts(headG);
- headPart.visible=false;headPart=clonePart(src,base,group);
- dispose(headG.scene);
- }
+ const base=parts(outfitG),activeSlots=new Map(base.slots);
+ for(const slot of ["head","legs","feet"]){if(c[slot]===c.outfit)continue;const source=parts(sources.get(c[slot]));base.slots.get(slot).visible=false;activeSlots.set(slot,clonePart(source,base,slot));}
+ headPart=activeSlots.get("head");
+ for(const [id,g] of sources)if(id!==c.outfit)dispose(g.scene);
  const bones=new Map(base.skeleton.bones.map(b=>[norm(b.name),b]));
  for(const n of ["head","upperarml","lowerarml","wristl","upperarmr","lowerarmr","wristr"])if(!bones.has(n))throw Error("Missing modular joint: "+n);
  const rest=new Map([...bones].map(([n,b])=>[n,b.quaternion.clone()]));
  group.updateMatrixWorld(true);
  const headInfo=headBounds(headPart),head=bones.get("head");
  const glasses=makeGlasses(headInfo),cap=makeCap(headInfo,profile.avatar.hair);
- group.add(glasses,cap);group.updateMatrixWorld(true);head.attach(glasses);head.attach(cap);
+ const beard=makeBeard(headInfo);
+ group.add(glasses,cap,beard);group.updateMatrixWorld(true);head.attach(glasses);head.attach(cap);head.attach(beard);
  const paddle=makePaddle();const gripLocal=attachPaddle(paddle,bones.get("wristr"),bones);
  const skin=[],hair=[],top=[],hairMeshes=[],originals=new Map();
  function index(part,slot){
@@ -214,26 +218,27 @@ async function makeModel(profile){
  o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
  eachMaterial(o,m=>{if(!m.color)return;originals.set(m,m.color.clone());
  const n=m.name.toLowerCase();
- if(slot==="head"&&(/hair/.test(n)||n==="red"||n==="red_dark"))hairMeshes.push(o);
+ if(slot==="head"&&(/hair/.test(n)||n==="red"||n==="red_dark")&&(Array.isArray(o.material)?o.material:[o.material]).every(mat=>/hair|eyebrow|^red(_dark)?$/i.test(mat.name)))hairMeshes.push(o);
  if(n.startsWith("skin"))skin.push(m);
- else if(slot==="head"&&(/hair|eyebrow/.test(n)||n==="red"||n==="red_dark"))hair.push(m);
+ else if(slot==="head"&&(/hair|eyebrow|beard|mustache|moustache/.test(n)||n==="red"||n==="red_dark"))hair.push(m);
  else if(slot==="body"&&!/skin|eye|metal|gold/.test(n))top.push(m);
  });
  });
  }
- index(headPart,"head");for(const [slot,part] of base.slots)if(slot!=="head")index(part,slot);
- const model={group,bones,rest,paddle,headInfo,glasses,cap,skin,hair,top,hairMeshes,gripLocal,originals,headPart,bodyPart:base.slots.get("body"),headFile:c.head,outfitFile:c.outfit,clips:outfitG.animations.length,cosmeticsKey:""};
+ index(headPart,"head");for(const [slot,part] of activeSlots)if(slot!=="head")index(part,slot);
+ const model={group,bones,rest,paddle,headInfo,glasses,cap,beard,skin,hair,top,hairMeshes,gripLocal,originals,headPart,bodyPart:base.slots.get("body"),headFile:c.head,outfitFile:c.outfit,clips:outfitG.animations.length,cosmeticsKey:""};
  applyCosmetics(model,profile,false);return model;
- }catch(e){if(headG?.scene)dispose(headG.scene);dispose(group);throw e}
+ }catch(e){for(const [id,g] of sources)if(id!==c.outfit)dispose(g.scene);dispose(group);throw e}
 }
 function applyCosmetics(m,p,sick){
- const key=JSON.stringify([p.avatar.hairColor,p.avatar.skin,p.clothes,p.previewOutfit,p.glasses,p.cap,p.wood,sick]);
+ const key=JSON.stringify([p.avatar.hairColor,p.avatar.skin,p.avatar.beard,p.avatar.parts?.body,p.clothes,p.previewOutfit,p.glasses,p.cap,p.wood,sick]);
  if(key===m.cosmeticsKey)return;
  const hair=hairColor[p.avatar.hairColor]??hairColor.brown,skin=new T.Color(skinColors[p.avatar.skin]??skinColors.medium);
  if(sick)skin.lerp(new T.Color("#82a565"),.55);
  for(const mat of m.skin){mat.color.copy(skin);if(mat.name.toLowerCase().includes("darker"))mat.color.multiplyScalar(.79)}
  for(const mat of m.hair)mat.color.set(hair);
- for(const mat of m.top)mat.color.set(shirtColors[p.clothes]??shirtColors.shirt);
+ for(const mat of m.top){if(p.avatar.parts?.body)mat.color.copy(m.originals.get(mat));else mat.color.set(shirtColors[p.clothes]??shirtColors.shirt);}
+ m.beard.visible=p.avatar.sex==="male"&&p.avatar.beard!=="none";m.beard.userData.mat.color.set(hair);m.beard.userData.shape.scale.y=(m.headInfo.skinBox.getSize(new T.Vector3()).y)*(p.avatar.beard==="full"?.19:.075);
  m.glasses.visible=p.glasses;m.cap.visible=p.cap;
  for(const h of m.hairMeshes)h.visible=!p.cap;
  m.paddle.userData.wood.color.set(p.wood==="control"?"#c5a36d":p.wood==="speed"?"#aa6a47":"#c69a68");

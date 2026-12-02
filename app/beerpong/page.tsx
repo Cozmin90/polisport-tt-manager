@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabaseClient";
 import Competition from "./Competition";
 import PracticeMode from "./PracticeMode";
 import ArcadeStudio from "./ArcadeStudio";
-import {arcade,defaultProfile,localAvatar,type ArcadeProfile} from "../../lib/arcade";
+import {arcade,defaultProfile,localAvatar,rememberAvatarParts,restoreAvatarParts,type ArcadeProfile} from "../../lib/arcade";
 import BeerPongArtwork from "../../components/BeerPongArtwork";
 import EditionForm from "./EditionForm";
 import styles from "./raffle.module.css";
@@ -54,9 +54,9 @@ function CompetitionHub() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
-  useEffect(()=>{if(!authReady)return;let active=true;setArcadeState(null);setArcadeError("");if(!uid){setArcadeState({owner:null,profile:{...defaultProfile,avatar:localAvatar()}})}else void arcade<ArcadeProfile>("view").then(profile=>{if(active)setArcadeState({owner:uid,profile})}).catch(e=>{if(active)setArcadeError(e instanceof Error?e.message:String(e))});return()=>{active=false}},[uid,authReady,arcadeReload]);
+  useEffect(()=>{if(!authReady)return;let active=true;setArcadeState(null);setArcadeError("");if(!uid){setArcadeState({owner:null,profile:{...defaultProfile,avatar:restoreAvatarParts(null,localAvatar())}})}else void arcade<ArcadeProfile>("view").then(profile=>{if(active)setArcadeState({owner:uid,profile:{...profile,avatar:restoreAvatarParts(uid,profile.avatar)}})}).catch(e=>{if(active)setArcadeError(e instanceof Error?e.message:String(e))});return()=>{active=false}},[uid,authReady,arcadeReload]);
   const profile=arcadeState?.owner===uid?arcadeState?.profile:null;
-  const updateProfile=useCallback((profile:ArcadeProfile)=>setArcadeState({owner:uid,profile}),[uid]);
+  const updateProfile=useCallback((profile:ArcadeProfile)=>{if(profile.avatar.parts!==undefined)rememberAvatarParts(uid,profile.avatar);setArcadeState({owner:uid,profile:{...profile,avatar:restoreAvatarParts(uid,profile.avatar)}})},[uid]);
   useEffect(() => {
     let active = true;
     setAdmin(false);
