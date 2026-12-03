@@ -19,6 +19,11 @@ const day = (date:string) => new Intl.DateTimeFormat("ro-RO",{weekday:"long",day
 const hour = (date:string) => new Intl.DateTimeFormat("ro-RO",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Bucharest"}).format(new Date(date));
 const active = (b:Booking) => ["PENDING","CONFIRMED"].includes(b.status);
 async function api<T>(action:string,payload:Record<string,unknown>={}):Promise<T>{
+ if(action==="edit_slot"){
+  const {data,error}=await supabase.rpc("training_edit_slot",{payload});
+  if(error) throw new Error(error.message);
+  return data as T;
+ }
  if(action==="issue_auto"){
   const {data,error}=await supabase.rpc("training_voucher_auto",{action:"issue",payload});
   if(error) throw new Error(error.message);
@@ -164,8 +169,50 @@ function AdminAgenda({slots,bookings}:{slots:Slot[];bookings:Booking[]}){
   </div>}
  </div>;
 }
+function localDateTime(date:string){
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Bucharest",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(date));
+ const part=(type:string)=>parts.find(p=>p.type===type)?.value??"";
+ return part("year")+"-"+part("month")+"-"+part("day")+"T"+part("hour")+":"+part("minute");
+}
+function EditSlotForm({slot,bookings,run,busy,onClose}:{slot:Slot;bookings:Booking[];run:Run;busy:boolean;onClose:()=>void}){
+ const [kind,setKind]=useState(slot.kind),[capacity,setCapacity]=useState(slot.capacity),[accept,setAccept]=useState(slot.accepts_vouchers),[reserve,setReserve]=useState(slot.reserved_vouchers);
+ const [failed,setFailed]=useState(false);
+ const hasBookings=bookings.some(active);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  const form=new FormData(e.currentTarget);
+  const starts=String(form.get("starts")),ends=String(form.get("ends"));
+  const coach=String(form.get("coach")).trim(),location=String(form.get("location")).trim();
+  if(hasBookings&&(starts!==localDateTime(slot.starts)||ends!==localDateTime(slot.ends)||coach!==slot.coach||location!==slot.location)){
+   if(!window.confirm("Există cereri sau rezervări active. Acestea vor fi păstrate cu noile date. Anunță participanții despre schimbare. Continui?"))return;
+  }
+  setFailed(false);
+  if(await run("edit_slot",{slot:slot.id,starts,ends,coach,location,notes:form.get("notes"),kind,capacity,accepts_vouchers:accept,reserved_vouchers:accept?reserve:0,approval:form.get("approval")==="on"},"Anunțul a fost actualizat. Rezervările existente au fost păstrate."))onClose();
+  else setFailed(true);
+ }
+ return <form className={styles.form} onSubmit={submit}>
+  <h3>Editează anunțul</h3>
+  {hasBookings&&<p className={styles.meta}>Rezervările și cererile existente se păstrează. Informează participanții dacă modifici data, ora, locația sau antrenorul.</p>}
+  <div className={styles.fields}>
+   <label>Început<input required type="datetime-local" name="starts" defaultValue={localDateTime(slot.starts)}/></label>
+   <label>Final<input required type="datetime-local" name="ends" defaultValue={localDateTime(slot.ends)}/></label>
+   <label>Tip<select value={kind} onChange={e=>{const next=e.target.value as Slot["kind"];setKind(next);if(next==="individual"){setCapacity(1);setReserve(v=>Math.min(v,1))}}}><option value="individual">Individual</option><option value="group">De grup</option></select></label>
+   <label>Capacitate<input required type="number" min="1" max="30" value={capacity} disabled={kind==="individual"} onChange={e=>{const next=Number(e.target.value);setCapacity(next);setReserve(v=>Math.min(v,next))}}/></label>
+   <label>Antrenor<input required name="coach" maxLength={100} defaultValue={slot.coach}/></label>
+   <label>Locație<input required name="location" maxLength={160} defaultValue={slot.location}/></label>
+  </div>
+  <label>Observații<textarea name="notes" rows={2} maxLength={1000} defaultValue={slot.notes}/></label>
+  <label className={styles.check}><input type="checkbox" checked={accept} onChange={e=>{setAccept(e.target.checked);if(!e.target.checked)setReserve(0)}}/> Acceptă vouchere</label>
+  {accept&&<label>Locuri exclusiv pentru vouchere<input required type="number" min="0" max={capacity} value={reserve} onChange={e=>setReserve(Number(e.target.value))}/></label>}
+  <label className={styles.check}><input type="checkbox" name="approval" defaultChecked={slot.approval}/> Necesită confirmare de către administrator</label>
+  <small>Orele sunt în fusul Europe/Bucharest. Se modifică doar acest interval, nu întreaga serie.</small>
+  {failed&&<p role="alert" className={styles.error}>Modificarea nu a fost salvată. Mesajul detaliat este afișat în partea de sus a paginii.</p>}
+  <div className={styles.actions}><button type="submit" disabled={busy}>Salvează modificările</button><button type="button" className={styles.secondary} disabled={busy} onClick={onClose}>Renunță</button></div>
+ </form>;
+}
 function AdminSlotList({slots,bookings,busy,run}:{slots:Slot[];bookings:Booking[];busy:boolean;run:Run}){
- return <div className={styles.list}>{slots.map(s=>{const requests=bookings.filter(b=>b.slot_id===s.id);const voucherWaiting=requests.some(b=>b.status==="PENDING"&&b.voucher_serial);return <article className={styles.card} key={s.id} id={"admin-slot-"+s.id}><SlotSummary slot={s}/><p className={styles.meta}>{s.cancelled?"Interval anulat":"Locuri libere: "+s.free+" din "+s.capacity+" · "+s.pending+" cereri în așteptare"}</p>{!s.cancelled&&Date.parse(s.starts)>Date.now()&&<button className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să anulezi intervalul din ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?\n\nToate rezervările și cererile active pentru acest interval vor fi anulate, iar voucherele eliberate.\n\nApasă OK pentru a confirma.`))void run("cancel_slot",{slot:s.id},"Interval anulat; voucherele au fost eliberate.")}}>Anulează intervalul</button>}<div className={styles.list}>{requests.length===0?<small>Nicio rezervare.</small>:requests.map(b=><div key={b.id} className={b.voucher_serial?styles.voucherBooking:styles.booking}><div><strong>{b.name??"Jucător"}</strong>{b.voucher_serial&&<p className={styles.voucherTag}>🎟 VOUCHER {b.voucher_serial} · {sources[b.voucher_source??""]}</p>}<Status value={b.status}/></div><div className={styles.actions}>{b.status==="PENDING"&&<><button disabled={busy||s.cancelled||s.free===0||(!b.voucher_serial&&(voucherWaiting||s.standard_free===0))||Date.parse(s.starts)<=Date.now()} onClick={()=>void run("manage",{booking:b.id,status:"CONFIRMED"},"Rezervare confirmată.")}>Confirmă</button><button className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să respingi cererea lui ${b.name??"acestui jucător"} pentru ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?${b.voucher_serial?"\n\nVoucherul va redeveni disponibil.":""}`))void run("manage",{booking:b.id,status:"REJECTED"},"Cerere respinsă.")}}>Respinge</button></>}{b.status==="CONFIRMED"&&<><button disabled={busy||Date.parse(s.starts)>Date.now()} onClick={()=>void run("manage",{booking:b.id,status:"COMPLETED"},"Antrenament efectuat. Voucherul a fost consumat.")}>Marchează efectuat</button><button className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să anulezi rezervarea lui ${b.name??"acestui jucător"} din ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?\n\n${b.voucher_serial?"Voucherul va redeveni disponibil.\n\n":""}Apasă OK pentru a confirma.`))void run("manage",{booking:b.id,status:"CANCELLED"},"Rezervare anulată.")}}>Anulează</button></>}</div></div>)}</div></article>})}</div>;
+ const [editing,setEditing]=useState<string|null>(null);
+ return <div className={styles.list}>{slots.map(s=>{const requests=bookings.filter(b=>b.slot_id===s.id);const voucherWaiting=requests.some(b=>b.status==="PENDING"&&b.voucher_serial);return <article className={styles.card} key={s.id} id={"admin-slot-"+s.id}><SlotSummary slot={s}/><p className={styles.meta}>{s.cancelled?"Interval anulat":"Locuri libere: "+s.free+" din "+s.capacity+" · "+s.pending+" cereri în așteptare"}</p>{!s.cancelled&&Date.parse(s.starts)>Date.now()&&<div className={styles.actions}><button type="button" disabled={busy||editing===s.id} onClick={()=>setEditing(s.id)}>Editează anunțul</button><button type="button" className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să anulezi intervalul din ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?\n\nToate rezervările și cererile active pentru acest interval vor fi anulate, iar voucherele eliberate.\n\nApasă OK pentru a confirma.`))void run("cancel_slot",{slot:s.id},"Interval anulat; voucherele au fost eliberate.")}}>Anulează intervalul</button></div>}{editing===s.id&&!s.cancelled&&Date.parse(s.starts)>Date.now()&&<EditSlotForm key={s.id} slot={s} bookings={requests} run={run} busy={busy} onClose={()=>setEditing(null)}/>}<div className={styles.list}>{requests.length===0?<small>Nicio rezervare.</small>:requests.map(b=><div key={b.id} className={b.voucher_serial?styles.voucherBooking:styles.booking}><div><strong>{b.name??"Jucător"}</strong>{b.voucher_serial&&<p className={styles.voucherTag}>🎟 VOUCHER {b.voucher_serial} · {sources[b.voucher_source??""]}</p>}<Status value={b.status}/></div><div className={styles.actions}>{b.status==="PENDING"&&<><button disabled={busy||s.cancelled||s.free===0||(!b.voucher_serial&&(voucherWaiting||s.standard_free===0))||Date.parse(s.starts)<=Date.now()} onClick={()=>void run("manage",{booking:b.id,status:"CONFIRMED"},"Rezervare confirmată.")}>Confirmă</button><button className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să respingi cererea lui ${b.name??"acestui jucător"} pentru ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?${b.voucher_serial?"\n\nVoucherul va redeveni disponibil.":""}`))void run("manage",{booking:b.id,status:"REJECTED"},"Cerere respinsă.")}}>Respinge</button></>}{b.status==="CONFIRMED"&&<><button disabled={busy||Date.parse(s.starts)>Date.now()} onClick={()=>void run("manage",{booking:b.id,status:"COMPLETED"},"Antrenament efectuat. Voucherul a fost consumat.")}>Marchează efectuat</button><button className={styles.secondary} disabled={busy} onClick={()=>{if(window.confirm(`Sigur vrei să anulezi rezervarea lui ${b.name??"acestui jucător"} din ${day(s.starts)}, ${hour(s.starts)} – ${hour(s.ends)}?\n\n${b.voucher_serial?"Voucherul va redeveni disponibil.\n\n":""}Apasă OK pentru a confirma.`))void run("manage",{booking:b.id,status:"CANCELLED"},"Rezervare anulată.")}}>Anulează</button></>}</div></div>)}</div></article>})}</div>;
 }
 
 export default function Training(){
