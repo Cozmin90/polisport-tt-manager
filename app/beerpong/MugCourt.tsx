@@ -1,5 +1,5 @@
 import { memo, useId } from "react";
-import {strokePose,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
+import {strokePose,rotatePoint,armPose,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
 export type Avatar = "male" | "female";
@@ -18,21 +18,6 @@ type SceneProps = {
   landed: boolean;
 };
 
-// The portrait has an empty palm. Draw the racket in its local hand frame,
-// then rotate the forearm, hand and racket together around the elbow.
-const portraits = {
-  male: {
-    image: "/tombola/student.webp", palmX: 142, palmY: 504,
-    elbowX: 329, elbowY: 602, armEnd: 343,
-    face: "M296 108 Q327 86 353 103 Q367 120 373 142 Q384 122 405 131 Q435 130 434 157 Q432 177 412 183 L444 230 L414 259 L370 275 L352 242 Q320 250 301 238 Q291 232 295 212 L291 200 L291 191 L278 183 Q273 178 280 168 L293 148 Z",
-  },
-  female: {
-    image: "/tombola/studenta.webp", palmX: 160, palmY: 504,
-    elbowX: 357, elbowY: 608, armEnd: 373,
-    face: "M368 124 Q384 149 408 162 Q425 176 441 197 Q444 188 461 181 Q486 171 495 190 Q502 211 483 226 L474 231 Q484 259 515 282 L475 314 L438 330 L417 278 Q384 290 361 274 Q350 266 355 249 L351 240 L353 227 L340 218 Q335 213 342 205 L356 191 Q354 159 368 124Z",
-  },
-} as const;
-
 const Room = memo(function Room() {
   return <>
     <image href="/tombola/sala-rectorat.webp" width="680" height="340" preserveAspectRatio="xMidYMin slice"/>
@@ -47,48 +32,72 @@ const Room = memo(function Room() {
   </>;
 });
 
-function Paddle({x,y,kind="classic"}:{x:number;y:number;kind?:string}){
- const rubber=kind==="control"?"#237c59":kind==="speed"?"#d66b32":"#b93139";
- return <g transform={`translate(${x} ${y}) rotate(-18)`} data-paddle="held">
-   <path d="M0 13V-40" stroke="#67472f" strokeWidth="17" strokeLinecap="round"/>
-   <path d="M0 11V-40" stroke="#c29862" strokeWidth="12" strokeLinecap="round"/>
-   <path d="M-3 9V-35" stroke="#e1be86" strokeWidth="2.5" strokeLinecap="round"/>
-   <ellipse cx="0" cy="-79" rx="39" ry="48" fill="#795638" transform="translate(2 2)"/>
-   <ellipse cx="0" cy="-79" rx="38" ry="47" fill="#d4aa73"/>
-   <ellipse cx="0" cy="-80" rx="34.5" ry="43.5" fill={rubber}/>
-   <path d="M-25 -102Q-18 -117 1 -118" stroke="#fff" strokeWidth="2.5" opacity=".3" fill="none" strokeLinecap="round"/>
-   <path d="M-9 -4Q0 -11 9 -3M-8 3Q0 -3 8 3" fill="none" stroke="#8e563d" strokeWidth="8" strokeLinecap="round" opacity=".7"/>
-   <path d="M-9 -6Q0 -13 9 -5M-8 1Q0 -5 8 1" fill="none" stroke="#d6a17c" strokeWidth="6" strokeLinecap="round"/>
+// Illustrated side-view athlete: no photographic cutouts or rotating sprite masks.
+// Both links have constant length. The closed hand and racket share one transform.
+function Student({avatar,hits,lean,release,paddle}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">){
+ const uid=useId().replace(/:/g,"");
+ const fill=(name:string)=>"url(#"+uid+"-"+name+")";
+ const sick=hits>5,female=avatar==="female";
+ const ms=release*STROKE_DURATION_MS,pose=strokePose(ms);
+ const sway=lean*.25*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
+ const pivot:Point=[633,311];
+ const shoulder=rotatePoint([621,225],pivot,pose.body);
+ const {elbow,wrist}=armPose(shoulder,[pose.x,pose.y]);
+ const [sx,sy]=shoulder,[ex,ey]=elbow,[wx,wy]=wrist;
+ const sleeveEnd:Point=[sx+(ex-sx)*.58,sy+(ey-sy)*.58];
+ const skin=sick?"#a4a77b":"#d4a080",skinLight=sick?"#d2d2a2":"#efbd98",skinDark=sick?"#747e55":"#a86d50";
+ const rubber=paddle==="control"?"#287957":paddle==="speed"?"#c96632":"#b9313b";
+ return <g transform={`rotate(${sway} ${pivot.join(" ")})`} data-complexion={sick?"green":"normal"} data-player="articulated-2d">
+  <defs>
+   <linearGradient id={uid+"-shirt"} x1="0" y1="0" x2="1" y2=".8"><stop stopColor="#507b72"/><stop offset=".46" stopColor="#335c55"/><stop offset="1" stopColor="#20413f"/></linearGradient>
+   <linearGradient id={uid+"-sleeve"} x1="0" x2="1" y2="1"><stop stopColor="#63877a"/><stop offset="1" stopColor="#2b514d"/></linearGradient>
+   <linearGradient id={uid+"-skin"} x1="0" y1="0" x2="1" y2=".7"><stop stopColor={skinLight}/><stop offset=".63" stopColor={skin}/><stop offset="1" stopColor={skinDark}/></linearGradient>
+   <linearGradient id={uid+"-hair"} x1="0" y1="0" x2=".7" y2="1"><stop stopColor="#594133"/><stop offset=".5" stopColor="#352820"/><stop offset="1" stopColor="#201b19"/></linearGradient>
+   <linearGradient id={uid+"-pants"} x1="0" y1="0" x2="1" y2=".6"><stop stopColor="#4a5050"/><stop offset="1" stopColor="#282e30"/></linearGradient>
+  </defs>
+  <g transform={`rotate(${pose.body} ${pivot.join(" ")})`}>
+   {/* Back arm, relaxed but flexed in athletic stance. */}
+   <path d="M644 225Q658 242 655 264L644 283 632 278 643 259 636 237Z" fill={fill("skin")} stroke="#815f4c" strokeWidth=".8"/>
+   <path d="M638 214Q651 216 657 232L654 248 640 245 631 228Z" fill={fill("shirt")} stroke="#284b46" strokeWidth="1"/>
+   <path d="M644 279Q642 285 636 286L629 282 631 277 638 275Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
+   {/* Bent hips and neutral sports clothing. */}
+   <path d="M615 303Q635 296 654 307L657 339H610L610 326Z" fill={fill("pants")} stroke="#262f30" strokeWidth="1.2"/>
+   <path d="M635 311L631 340M617 324Q624 319 628 320" stroke="#69716d" strokeWidth="1" fill="none" opacity=".55"/>
+   <path d="M618 208Q630 202 643 210Q654 217 653 237L651 268 658 306Q637 315 613 306L616 269 610 238Q608 217 618 208Z" fill={fill("shirt")} stroke="#294b46" strokeWidth="1.3"/>
+   <path d="M624 211L631 219 639 211M632 221L635 259M619 266Q629 270 636 266M640 286L650 281" fill="none" stroke="#7d9a8b" strokeOpacity=".57" strokeWidth="1.1" strokeLinecap="round"/>
+   <path d="M619 298Q638 303 654 298" stroke="#183e3a" strokeOpacity=".55" fill="none" strokeWidth="1.3"/>
+   <path d="M627 196L639 194 641 211 631 218 621 209Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
+   {/* Head, facing left toward the target. */}
+   {female&&<path d="M637 163Q656 164 654 188Q663 208 648 216L639 199Z" fill={fill("hair")}/>}
+   <path d="M636 160Q650 165 649 182L644 195Q640 204 632 205L620 201 615 196 613 189 607 187Q605 185 609 181L613 174Q613 161 628 158Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".9" strokeLinejoin="round"/>
+   <path d="M612 175Q606 162 617 155Q626 148 639 154Q652 154 655 168L651 185 644 188 643 174Q635 174 629 167Q622 173 612 175Z" fill={fill("hair")} stroke="#2b211b" strokeWidth=".9"/>
+   <path d="M614 162Q623 154 635 159M621 166Q632 157 644 165M643 168Q650 173 648 179" fill="none" stroke="#795948" strokeWidth="1" opacity=".64" strokeLinecap="round"/>
+   <path d="M642 182Q649 179 649 186Q647 192 642 192Z" fill={skin} stroke={skinDark} strokeWidth=".8"/>
+   <path d="M615 176Q619 174 623 177M615 180L620 180" stroke="#4a3428" strokeWidth="1.15" strokeLinecap="round" fill="none"/>
+   <circle cx="617" cy="180" r="1.05" fill="#242622"/>
+   <path d="M613 193Q618 195 622 192" stroke="#8e5147" strokeWidth=".9" fill="none" strokeLinecap="round"/>
+   <path d="M620 198Q628 202 635 200" stroke={skinDark} strokeWidth=".7" fill="none" opacity=".7"/>
+   <path d="M621 209L630 218 625 224 616 213M640 208L631 218 639 221 645 213" fill="#477169" stroke="#294c47" strokeWidth=".8" strokeLinejoin="round"/>
+  </g>
+  {/* Racket arm: fixed-length shoulder-elbow-wrist chain. Draw the sleeve over the joint. */}
+  <path d={`M${sx} ${sy}L${ex} ${ey}L${wx} ${wy}`} fill="none" stroke={skinDark} strokeWidth="13.5" strokeLinecap="round" strokeLinejoin="round"/>
+  <path d={`M${sx} ${sy}L${ex} ${ey}L${wx} ${wy}`} fill="none" stroke={fill("skin")} strokeWidth="11.5" strokeLinecap="round" strokeLinejoin="round"/>
+  <path d={`M${sx} ${sy}L${sleeveEnd.join(" ")}`} fill="none" stroke="#264a43" strokeWidth="19" strokeLinecap="round"/>
+  <path d={`M${sx} ${sy}L${sleeveEnd.join(" ")}`} fill="none" stroke={fill("sleeve")} strokeWidth="16.5" strokeLinecap="round"/>
+  <path d={`M${ex} ${ey-3}L${wx} ${wy-3}`} stroke={skinLight} strokeWidth="2" fill="none" opacity=".45" strokeLinecap="round"/>
+  {/* Local +X is the handle-to-blade axis. Fingers are drawn ON TOP of handle. */}
+  <g transform={`translate(${wx} ${wy}) rotate(${pose.racket})`} data-paddle="held">
+   <path d="M-5 0H12" stroke="#67472f" strokeWidth="7" strokeLinecap="round"/>
+   <path d="M-5 -.4H12" stroke="#c89c64" strokeWidth="5.2" strokeLinecap="round"/>
+   <ellipse cx="20" cy="0" rx="12" ry="10" fill="#242628" transform="translate(1 1.1)"/>
+   <ellipse cx="20" cy="0" rx="12" ry="10" fill="#d0a570" stroke="#805733" strokeWidth=".9"/>
+   <ellipse cx="20" cy="-.3" rx="10.7" ry="8.7" fill={rubber}/>
+   <path d="M15 -6Q21 -9 26 -5" fill="none" stroke="#f8d5bf" strokeWidth=".9" strokeLinecap="round" opacity=".45"/>
+   <path d="M-6 -5Q-1 -7 4 -4L6 0Q6 5 1 6L-5 4Q-9 2 -6 -5Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
+   <path d="M1 -4Q5 -3 5 -1M1 -1Q6 0 5 2M0 2Q4 3 3 4" fill="none" stroke={skinDark} strokeWidth=".8" strokeLinecap="round"/>
+   <path d="M-4 -5Q1 -7 4 -4" stroke={skinLight} strokeWidth="1.5" fill="none" strokeLinecap="round"/>
+  </g>
  </g>;
-}
-function Student({ avatar, hits, lean, release, paddle }: Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">) {
-  const person=portraits[avatar],sick=hits>5;
-  const uid=useId().replace(/:/g,"");
-  const personId=uid+"-person",faceId=uid+"-face",armId=uid+"-arm",bodyId=uid+"-body";
-  const ms=release*STROKE_DURATION_MS,pose=strokePose(ms);
-  // Fade sway around contact, keeping the launch point (548,238) fixed.
-  const contactFade=Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/72);
-  // Retain a small overlap at the elbow so the skin/sleeve seam never opens.
-  const armPath=`M20 438H${person.armEnd-17}Q${person.armEnd+17} 485 ${person.armEnd+9} 555L${person.armEnd+11} 675H20Z`;
-  return <g data-complexion={sick?"green":"normal"} transform={`translate(${565+pose.body} 255) rotate(${lean*.34*contactFade}) scale(.225) translate(${-person.palmX} ${-person.palmY})`}>
-    <defs>
-      <image id={personId} href={person.image} width="768" height="1024"/>
-      <mask id={faceId} maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
-        <path d={person.face} fill="white" filter="url(#mug-soft-edge)"/>
-      </mask>
-      <clipPath id={armId}><path d={armPath}/></clipPath>
-      <mask id={bodyId} maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024">
-        <rect width="768" height="1024" fill="white"/>
-        <path d={`M20 438H${person.elbowX-24}V675H20Z`} fill="black"/>
-      </mask>
-    </defs>
-    <use href={"#"+personId} mask={`url(#${bodyId})`}/>
-    {sick&&<g mask={`url(#${faceId})`}><use href={"#"+personId} filter="url(#mug-green-skin)"/></g>}
-    <g transform={`rotate(${pose.arm} ${person.elbowX} ${person.elbowY})`} data-stroke-arm="true">
-      <use href={"#"+personId} clipPath={`url(#${armId})`}/>
-      <Paddle x={person.palmX} y={person.palmY} kind={paddle}/>
-    </g>
-  </g>;
 }
 
 function BeerMug({ x }: { x: number }) {
@@ -110,10 +119,6 @@ export default function MugCourt({ avatar, hits, lean, release, paddle, mug, bal
         <stop stopColor="#a47344"/><stop offset=".22" stopColor="#976840"/><stop offset=".55" stopColor="#725033"/><stop offset=".78" stopColor="#845a35"/><stop offset="1" stopColor="#513c2a"/>
       </linearGradient>
       <radialGradient id="mug-ball" cx=".32" cy=".24" r=".85"><stop stopColor="#fff8ca"/><stop offset=".56" stopColor="#ffca4d"/><stop offset="1" stopColor="#ce821b"/></radialGradient>
-      <filter id="mug-soft-edge"><feGaussianBlur stdDeviation="3.5"/></filter>
-      <filter id="mug-green-skin" colorInterpolationFilters="sRGB">
-        <feColorMatrix type="matrix" values=".29 .53 .08 0 0  .32 .60 .08 0 .035  .14 .40 .14 0 0  0 0 0 1 0"/>
-      </filter>
     </defs>
     <Room/>
     <Student avatar={avatar} hits={hits} lean={lean} release={release} paddle={paddle}/>
