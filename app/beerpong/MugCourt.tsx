@@ -1,5 +1,5 @@
 import { memo } from "react";
-import {STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
+import {spriteStroke,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
 export type Avatar = "male" | "female";
@@ -9,6 +9,7 @@ type SceneProps = {
   hits: number;
   lean: number;
   release: number;
+  strokeVariant?: number;
   paddle?: string;
   mug?: number;
   ball: Point;
@@ -33,22 +34,24 @@ const Room = memo(function Room() {
 });
 
 // Each frame includes the hand and racket as one illustrated sprite.
- // All four images stay mounted so the next phase is already decoded.
+ // Keep the approved contact frame and launch coordinates unchanged.
  const strokeFrames=[
-  {x:522,y:171,w:176,h:169},
-  {x:520,y:171,w:176,h:169},
-  {x:536,y:156,w:177,h:173},
-  {x:515,y:167,w:177,h:173},
+  {x:522,y:171,w:176,h:169}, // 0 ready
+  {x:520,y:171,w:176,h:169}, // 1 backswing
+  {x:536,y:156,w:177,h:173}, // 2 contact
+  {x:515,y:167,w:177,h:173}, // 3 follow-through
+  {x:530,y:169,w:174,h:174}, // 4 recovery
+  {x:533,y:167,w:174,h:174}, // 5 forward transition
  ];
- function Student({hits,lean,release}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">){
+ function Student({hits,lean,release,strokeVariant=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant">){
   const ms=release*STROKE_DURATION_MS;
-  const frame=ms<38?0:ms<STROKE_CONTACT_MS-22?1:ms<STROKE_CONTACT_MS+68?2:ms<STROKE_DURATION_MS-125?3:0;
+  const {frame,shiftX,shiftY,tilt}=spriteStroke(ms,strokeVariant);
   const sway=lean*.12*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
-  return <g transform={`rotate(${sway} 646 325)`} data-player="illustrated-sprite" data-stroke-frame={frame}>
+  return <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 646 325)`} data-player="illustrated-sprite" data-stroke-frame={frame}>
    {strokeFrames.map((f,i)=><image key={i} href={`/tombola/stroke-player-${i}.webp`} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" opacity={frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>)}
   </g>;
  }
- 
+
 function BeerMug({ x }: { x: number }) {
   return <g transform={`translate(${x} 250)`}>
     <ellipse cx="5" cy="50" rx="25" ry="2.6" fill="#4b3524" opacity=".29"/>
@@ -56,7 +59,7 @@ function BeerMug({ x }: { x: number }) {
   </g>;
 }
 
-export default function MugCourt({ avatar, hits, lean, release, paddle, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
+export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
   return <svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-wall-shadow"><stop stopColor="#33271c" stopOpacity=".3"/><stop offset="1" stopColor="#49392b" stopOpacity="0"/></linearGradient>
@@ -70,7 +73,7 @@ export default function MugCourt({ avatar, hits, lean, release, paddle, mug, bal
       <radialGradient id="mug-ball" cx=".32" cy=".24" r=".85"><stop stopColor="#fff8ca"/><stop offset=".56" stopColor="#ffca4d"/><stop offset="1" stopColor="#ce821b"/></radialGradient>
     </defs>
     <Room/>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release} paddle={paddle}/>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle}/>
     <g>
       <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
       <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>

@@ -39,6 +39,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const [flight, setFlight] = useState<Flight | null>(null);
   const [frame, setFrame] = useState(0);
   const [strokeMs,setStrokeMs]=useState(0);
+  const [strokeVariant,setStrokeVariant]=useState(0);
   const [now, setNow] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
@@ -96,7 +97,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     setMessage("");
     try {
       const result = await finish(table.token, angle, power);
-      if (mounted.current) { setStrokeMs(0);setFlight(result); setPhase("flying"); }
+      if (mounted.current) { setStrokeMs(0);setStrokeVariant(Math.floor(Math.random()*3));setFlight(result); setPhase("flying"); }
     } catch (error) {
       if (mounted.current) {
         setMessage(String(error));
@@ -165,7 +166,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
     <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
     <div className={styles.court}>
-      <MugCourt avatar="male" paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} mug={table?.cups[0]}
+      <MugCourt avatar="male" paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} strokeVariant={strokeVariant} mug={table?.cups[0]}
         ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}
         landed={(phase === "done" || phase === "loading") && Boolean(flight?.score)}/>
       <div className={styles.hud}>

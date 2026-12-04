@@ -38,3 +38,16 @@ export function armPose(shoulder:XY,target:XY,upper=35,lower=39){
  const elbow:XY=[shoulder[0]+along*ux+height*uy,shoulder[1]+along*uy-height*ux];
  return {elbow,wrist};
 }
+
+// Six distinct poses, with a second pass through the recovery pose.
+// Variants change presentation only; contact and ball timing are invariant.
+export function spriteStroke(ms:number,variant=0){
+ const t=Math.max(0,Math.min(STROKE_DURATION_MS,ms));
+ const v=variant===1?1:variant===2?-1:0;
+ const contact=STROKE_CONTACT_MS;
+ const frame=t<36?0:t<125+v*12?1:t<contact-22?5:t<contact+55?2:t<365+v*18?3:t<510+v*15?4:0;
+ // Gentle weight transfer with zero offset throughout the actual contact pose.
+ const prepare=t>0&&t<contact-22?Math.sin(Math.PI*t/(contact-22)):0;
+ const follow=t>contact+55&&t<STROKE_DURATION_MS?Math.sin(Math.PI*(t-contact-55)/(STROKE_DURATION_MS-contact-55)):0;
+ return {frame,shiftX:prepare*(2+v*.45)-follow*(1.4+v*.3),shiftY:-prepare*.7+follow*.8,tilt:prepare*(.85+v*.2)-follow*(.65+v*.15)};
+}
