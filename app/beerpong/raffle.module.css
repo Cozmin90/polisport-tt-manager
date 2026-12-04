@@ -257,3 +257,16 @@
  .page .editionAction { min-height:44px; }
  .page input:not([type=checkbox]),.page select { font-size:16px; }
 }
+
+/* Foot-anchored motion: subtle breathing, balance and outcome reactions. */
+.avatarIdle,.avatarCheer,.avatarMiss{transform-origin:695px 420px;transform-box:view-box}
+.avatarIdle{animation:avatarBreath 3.8s ease-in-out infinite}
+@keyframes avatarBreath{0%,100%{transform:rotate(-.22deg) scale(1,1)}50%{transform:rotate(.4deg) scale(1.004,1.008)}}
+.avatarCheer{animation:avatarCheerMotion .64s ease-out both}
+@keyframes avatarCheerMotion{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-1.5deg) scale(1,1.016)}55%{transform:rotate(.4deg) scale(1,1.005)}}
+.avatarMiss{animation:avatarMissMotion .64s ease-out both}
+@keyframes avatarMissMotion{0%,100%{transform:rotate(0) scale(1)}35%{transform:rotate(1.35deg) scale(1,.982)}65%{transform:rotate(.55deg) scale(1,.994)}}
+.soundBar{display:flex;justify-content:flex-end;margin:.45rem 0 -.5rem}
+.page button.soundToggle{background:#edf5ee;color:#26443a;border:1px solid #bfd4c6;border-radius:.55rem;padding:.38rem .7rem;font-size:.8rem;min-height:36px}
+.page button.soundToggle:hover:enabled{background:#dcefe1;color:#164b30}
+@media(prefers-reduced-motion:reduce){.avatarIdle,.avatarCheer,.avatarMiss{animation:none}}

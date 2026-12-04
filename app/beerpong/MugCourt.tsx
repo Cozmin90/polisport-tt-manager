@@ -1,4 +1,6 @@
 import { memo } from "react";
+import type {ActiveCue} from "../../lib/beerpongEffects";
+import styles from "./raffle.module.css";
 import {spriteStroke,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
@@ -17,6 +19,11 @@ type SceneProps = {
   guide?: string;
   wallImpactY?: number;
   landed: boolean;
+  idle?: boolean;
+  reaction?: "success"|"miss";
+  reactionMs?: number;
+  effects?: ActiveCue[];
+  moving?: boolean;
 };
 
 const Room = memo(function Room() {
@@ -54,14 +61,20 @@ const femaleStrokeFrames=[
   {x:512.25,y:135.3}, {x:532.06,y:135.87}, {x:539.52,y:135.3},
 ];
 const spriteSize={male:281.6,female:293.888} as const;
-function Student({avatar,hits,lean,release,strokeVariant=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant">){
+function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactionMs=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs">){
   const ms=release*STROKE_DURATION_MS;
-  const {frame,shiftX,shiftY,tilt}=spriteStroke(ms,strokeVariant);
+  const pose=spriteStroke(ms,strokeVariant);
+  const reacting=Boolean(reaction)&&reactionMs<640;
+  // Use existing raised-paddle / recovery poses, with feet anchored.
+  const frame=reacting&&reactionMs>=90&&reactionMs<340?(reaction==="success"?3:4):pose.frame;
+  const {shiftX,shiftY,tilt}=pose;
   const sway=lean*.12*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
   return <g data-player="full-body" data-avatar={avatar} data-stroke-frame={frame}>
     <ellipse cx="695" cy="420" rx="91" ry="7" fill="#4a2d21" opacity=".19"/>
     <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
-      {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>))}
+      <g className={reacting?(reaction==="success"?styles.avatarCheer:styles.avatarMiss):idle?styles.avatarIdle:undefined}>
+      {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"} :undefined}/>))}
+      </g>
     </g>
   </g>;
 }
@@ -73,7 +86,33 @@ function BeerMug({ x }: { x: number }) {
   </g>;
 }
 
-export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
+// Transient effects are driven by the existing playback clock, not a second simulation.
+function ImpactEffects({effects}:{effects:ActiveCue[]}){
+ return <g pointerEvents="none" aria-hidden="true">
+ {effects.map((e,i)=>{
+  if(e.kind==="success"){
+   const t=e.age/1000,fade=Math.max(0,1-t/.9);
+   return <g key={e.ms+"-"+i} transform={`translate(${e.x} ${e.y})`}>
+     <ellipse rx={8+t*28} ry={2+t*5} fill="none" stroke="#fff4be" strokeWidth="1.8" opacity={fade}/>
+     {Array.from({length:11},(_,j)=>{
+      const vx=(j-5)*10,vy=-(52+(j%4)*19);
+      const x=vx*t,y=vy*t+105*t*t;
+      return <ellipse key={j} cx={x} cy={y} rx={1.5+(j%3)*.65} ry={2+(j%2)} fill={j%3===0?"#fff6dc":"#e6b24a"} opacity={y<8?fade:0}/>;
+     })}
+     <text x="0" y={-30-t*34} textAnchor="middle" fill="#fff5bf" stroke="#376445" strokeWidth="3" paintOrder="stroke" fontWeight="800" fontSize="22" opacity={fade}>+1</text>
+   </g>;
+  }
+  const t=e.age/210,alpha=(1-t)*.9;
+  return <g key={e.ms+"-"+i} transform={`translate(${e.x} ${e.y})`} opacity={alpha} strokeLinecap="round" fill="none" stroke={e.kind==="rim"?"#f7e6ac":"#fff2c4"} strokeWidth="1.7">
+    {e.kind==="table"?<><ellipse rx={5+14*t} ry={1+3*t}/><path d="M-5 -3l-5 -6M5 -3l5 -6"/></>:
+    e.kind==="wall"?<><path d={`M2 0L${8+10*t} -5M2 -1L${5+7*t} -10M2 1L${7+8*t} 6`}/></>:
+    <><circle r={5+12*t}/><path d="M-7 -7l-4 -4M7 7l4 4M-7 7l-4 4"/></>}
+  </g>;
+ })}
+ </g>;
+}
+
+export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed, idle, reaction, reactionMs, effects=[], moving }: SceneProps) {
   return <svg viewBox="0 0 810 440" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-floor" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#967053"/><stop offset="1" stopColor="#c3976d"/></linearGradient>
@@ -95,11 +134,14 @@ export default function MugCourt({ avatar, hits, lean, release, strokeVariant, p
       <path d="M16 300h589" stroke="#e2bf8a" strokeWidth="2"/>
       <path d="M20 304q130 1.5 230 0t349 1m-574 3q144-1 238 .4t330-.6" fill="none" stroke="#54351e" strokeWidth=".8" opacity=".48"/>
     </g>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle}/>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle} idle={idle} reaction={reaction} reactionMs={reactionMs}/>
     {mug !== undefined && <BeerMug x={mug}/>}
     {wallImpactY !== undefined && <path d={`M18 ${wallImpactY-5}l6-4m-6 10 8 2m-7 2 4 5`} fill="none" stroke="#fff0bf" strokeWidth="1.6" strokeLinecap="round"/>}
     {guide && <polyline fill="none" stroke="#514332" opacity=".8" points={guide} strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
     {trail.length > 1 && <polyline fill="none" points={trail.map(p=>p.join(",")).join(" ")} stroke="#fff4d1" opacity=".75" strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
-    <circle cx={ball[0]} cy={ball[1]} r="6" fill="url(#mug-ball)" stroke="#795015" strokeWidth=".85" opacity={landed ? .6 : 1}/>
+    {!landed&&ball[0]>=22&&ball[0]<=606&&ball[1]<=294&&<ellipse cx={ball[0]} cy="299.5" rx={5+Math.min(90,294-ball[1])*.045} ry="2.1" fill="#46301c" opacity={Math.max(.07,.27-(294-ball[1])*.0016)}/>}
+    {moving&&!landed&&trail.length>1&&<line x1={trail[Math.max(0,trail.length-3)][0]} y1={trail[Math.max(0,trail.length-3)][1]} x2={ball[0]} y2={ball[1]} stroke="#fff2b6" strokeWidth="5" strokeLinecap="round" opacity=".34"/>}
+    {!landed&&<circle cx={ball[0]} cy={ball[1]} r="6" fill="url(#mug-ball)" stroke="#795015" strokeWidth=".85"/>}
+    <ImpactEffects effects={effects}/>
   </svg>;
 }
