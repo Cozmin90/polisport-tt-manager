@@ -1,5 +1,5 @@
-import { memo, useId } from "react";
-import {strokePose,rotatePoint,armPose,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
+import { memo } from "react";
+import {STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
 export type Avatar = "male" | "female";
@@ -32,74 +32,23 @@ const Room = memo(function Room() {
   </>;
 });
 
-// Illustrated side-view athlete: no photographic cutouts or rotating sprite masks.
-// Both links have constant length. The closed hand and racket share one transform.
-function Student({avatar,hits,lean,release,paddle}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">){
- const uid=useId().replace(/:/g,"");
- const fill=(name:string)=>"url(#"+uid+"-"+name+")";
- const sick=hits>5,female=avatar==="female";
- const ms=release*STROKE_DURATION_MS,pose=strokePose(ms);
- const sway=lean*.25*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
- const pivot:Point=[633,311];
- const shoulder=rotatePoint([621,225],pivot,pose.body);
- const {elbow,wrist}=armPose(shoulder,[pose.x,pose.y]);
- const [sx,sy]=shoulder,[ex,ey]=elbow,[wx,wy]=wrist;
- const sleeveEnd:Point=[sx+(ex-sx)*.58,sy+(ey-sy)*.58];
- const skin=sick?"#a4a77b":"#d4a080",skinLight=sick?"#d2d2a2":"#efbd98",skinDark=sick?"#747e55":"#a86d50";
- const rubber=paddle==="control"?"#287957":paddle==="speed"?"#c96632":"#b9313b";
- return <g transform={`rotate(${sway} ${pivot.join(" ")})`} data-complexion={sick?"green":"normal"} data-player="articulated-2d">
-  <defs>
-   <linearGradient id={uid+"-shirt"} x1="0" y1="0" x2="1" y2=".8"><stop stopColor="#507b72"/><stop offset=".46" stopColor="#335c55"/><stop offset="1" stopColor="#20413f"/></linearGradient>
-   <linearGradient id={uid+"-sleeve"} x1="0" x2="1" y2="1"><stop stopColor="#63877a"/><stop offset="1" stopColor="#2b514d"/></linearGradient>
-   <linearGradient id={uid+"-skin"} x1="0" y1="0" x2="1" y2=".7"><stop stopColor={skinLight}/><stop offset=".63" stopColor={skin}/><stop offset="1" stopColor={skinDark}/></linearGradient>
-   <linearGradient id={uid+"-hair"} x1="0" y1="0" x2=".7" y2="1"><stop stopColor="#594133"/><stop offset=".5" stopColor="#352820"/><stop offset="1" stopColor="#201b19"/></linearGradient>
-   <linearGradient id={uid+"-pants"} x1="0" y1="0" x2="1" y2=".6"><stop stopColor="#4a5050"/><stop offset="1" stopColor="#282e30"/></linearGradient>
-  </defs>
-  <g transform={`rotate(${pose.body} ${pivot.join(" ")})`}>
-   {/* Back arm, relaxed but flexed in athletic stance. */}
-   <path d="M644 225Q658 242 655 264L644 283 632 278 643 259 636 237Z" fill={fill("skin")} stroke="#815f4c" strokeWidth=".8"/>
-   <path d="M638 214Q651 216 657 232L654 248 640 245 631 228Z" fill={fill("shirt")} stroke="#284b46" strokeWidth="1"/>
-   <path d="M644 279Q642 285 636 286L629 282 631 277 638 275Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
-   {/* Bent hips and neutral sports clothing. */}
-   <path d="M615 303Q635 296 654 307L657 339H610L610 326Z" fill={fill("pants")} stroke="#262f30" strokeWidth="1.2"/>
-   <path d="M635 311L631 340M617 324Q624 319 628 320" stroke="#69716d" strokeWidth="1" fill="none" opacity=".55"/>
-   <path d="M618 208Q630 202 643 210Q654 217 653 237L651 268 658 306Q637 315 613 306L616 269 610 238Q608 217 618 208Z" fill={fill("shirt")} stroke="#294b46" strokeWidth="1.3"/>
-   <path d="M624 211L631 219 639 211M632 221L635 259M619 266Q629 270 636 266M640 286L650 281" fill="none" stroke="#7d9a8b" strokeOpacity=".57" strokeWidth="1.1" strokeLinecap="round"/>
-   <path d="M619 298Q638 303 654 298" stroke="#183e3a" strokeOpacity=".55" fill="none" strokeWidth="1.3"/>
-   <path d="M627 196L639 194 641 211 631 218 621 209Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
-   {/* Head, facing left toward the target. */}
-   {female&&<path d="M637 163Q656 164 654 188Q663 208 648 216L639 199Z" fill={fill("hair")}/>}
-   <path d="M636 160Q650 165 649 182L644 195Q640 204 632 205L620 201 615 196 613 189 607 187Q605 185 609 181L613 174Q613 161 628 158Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".9" strokeLinejoin="round"/>
-   <path d="M612 175Q606 162 617 155Q626 148 639 154Q652 154 655 168L651 185 644 188 643 174Q635 174 629 167Q622 173 612 175Z" fill={fill("hair")} stroke="#2b211b" strokeWidth=".9"/>
-   <path d="M614 162Q623 154 635 159M621 166Q632 157 644 165M643 168Q650 173 648 179" fill="none" stroke="#795948" strokeWidth="1" opacity=".64" strokeLinecap="round"/>
-   <path d="M642 182Q649 179 649 186Q647 192 642 192Z" fill={skin} stroke={skinDark} strokeWidth=".8"/>
-   <path d="M615 176Q619 174 623 177M615 180L620 180" stroke="#4a3428" strokeWidth="1.15" strokeLinecap="round" fill="none"/>
-   <circle cx="617" cy="180" r="1.05" fill="#242622"/>
-   <path d="M613 193Q618 195 622 192" stroke="#8e5147" strokeWidth=".9" fill="none" strokeLinecap="round"/>
-   <path d="M620 198Q628 202 635 200" stroke={skinDark} strokeWidth=".7" fill="none" opacity=".7"/>
-   <path d="M621 209L630 218 625 224 616 213M640 208L631 218 639 221 645 213" fill="#477169" stroke="#294c47" strokeWidth=".8" strokeLinejoin="round"/>
-  </g>
-  {/* Racket arm: fixed-length shoulder-elbow-wrist chain. Draw the sleeve over the joint. */}
-  <path d={`M${sx} ${sy}L${ex} ${ey}L${wx} ${wy}`} fill="none" stroke={skinDark} strokeWidth="13.5" strokeLinecap="round" strokeLinejoin="round"/>
-  <path d={`M${sx} ${sy}L${ex} ${ey}L${wx} ${wy}`} fill="none" stroke={fill("skin")} strokeWidth="11.5" strokeLinecap="round" strokeLinejoin="round"/>
-  <path d={`M${sx} ${sy}L${sleeveEnd.join(" ")}`} fill="none" stroke="#264a43" strokeWidth="19" strokeLinecap="round"/>
-  <path d={`M${sx} ${sy}L${sleeveEnd.join(" ")}`} fill="none" stroke={fill("sleeve")} strokeWidth="16.5" strokeLinecap="round"/>
-  <path d={`M${ex} ${ey-3}L${wx} ${wy-3}`} stroke={skinLight} strokeWidth="2" fill="none" opacity=".45" strokeLinecap="round"/>
-  {/* Local +X is the handle-to-blade axis. Fingers are drawn ON TOP of handle. */}
-  <g transform={`translate(${wx} ${wy}) rotate(${pose.racket})`} data-paddle="held">
-   <path d="M-5 0H12" stroke="#67472f" strokeWidth="7" strokeLinecap="round"/>
-   <path d="M-5 -.4H12" stroke="#c89c64" strokeWidth="5.2" strokeLinecap="round"/>
-   <ellipse cx="20" cy="0" rx="12" ry="10" fill="#242628" transform="translate(1 1.1)"/>
-   <ellipse cx="20" cy="0" rx="12" ry="10" fill="#d0a570" stroke="#805733" strokeWidth=".9"/>
-   <ellipse cx="20" cy="-.3" rx="10.7" ry="8.7" fill={rubber}/>
-   <path d="M15 -6Q21 -9 26 -5" fill="none" stroke="#f8d5bf" strokeWidth=".9" strokeLinecap="round" opacity=".45"/>
-   <path d="M-6 -5Q-1 -7 4 -4L6 0Q6 5 1 6L-5 4Q-9 2 -6 -5Z" fill={fill("skin")} stroke={skinDark} strokeWidth=".8"/>
-   <path d="M1 -4Q5 -3 5 -1M1 -1Q6 0 5 2M0 2Q4 3 3 4" fill="none" stroke={skinDark} strokeWidth=".8" strokeLinecap="round"/>
-   <path d="M-4 -5Q1 -7 4 -4" stroke={skinLight} strokeWidth="1.5" fill="none" strokeLinecap="round"/>
-  </g>
- </g>;
-}
-
+// Each frame includes the hand and racket as one illustrated sprite.
+ // All four images stay mounted so the next phase is already decoded.
+ const strokeFrames=[
+  {x:522,y:171,w:176,h:169},
+  {x:520,y:171,w:176,h:169},
+  {x:536,y:156,w:177,h:173},
+  {x:515,y:167,w:177,h:173},
+ ];
+ function Student({hits,lean,release}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle">){
+  const ms=release*STROKE_DURATION_MS;
+  const frame=ms<38?0:ms<STROKE_CONTACT_MS-22?1:ms<STROKE_CONTACT_MS+68?2:ms<STROKE_DURATION_MS-125?3:0;
+  const sway=lean*.12*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
+  return <g transform={`rotate(${sway} 646 325)`} data-player="illustrated-sprite" data-stroke-frame={frame}>
+   {strokeFrames.map((f,i)=><image key={i} href={`/tombola/stroke-player-${i}.webp`} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" opacity={frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>)}
+  </g>;
+ }
+ 
 function BeerMug({ x }: { x: number }) {
   return <g transform={`translate(${x} 250)`}>
     <ellipse cx="5" cy="50" rx="25" ry="2.6" fill="#4b3524" opacity=".29"/>
