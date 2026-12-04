@@ -39,11 +39,17 @@ const Room = memo(function Room() {
 
 // Full-body cells share a fixed ground plane and preserve the original ball origin.
 export function avatarImage(avatar:Avatar,frame=0){
-  return `/tombola/full-${avatar}-${frame}.${avatar==="male"?"webp":"svg"}`;
+  return `/tombola/full-${avatar}-${frame}.webp`;
 }
-const strokeFrames=[
+const maleStrokeFrames=[
   {x:519,y:146.65}, {x:540.45,y:147.2}, {x:519.35,y:147.43},
   {x:533.85,y:147.75}, {x:531.65,y:146.1}, {x:548.7,y:147.2},
+];
+// Female sprite cells are independently drawn and calibrated to the floor (y=420).
+// At frame 2 the paddle center is near (556,237), beside the ball at (548,238).
+const femaleStrokeFrames=[
+  {x:499.15,y:114.45}, {x:519.625,y:113.19}, {x:523.09,y:111.3},
+  {x:494.425,y:108.15}, {x:516.16,y:108.78}, {x:524.35,y:108.15},
 ];
 function Student({avatar,hits,lean,release,strokeVariant=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant">){
   const ms=release*STROKE_DURATION_MS;
@@ -52,7 +58,7 @@ function Student({avatar,hits,lean,release,strokeVariant=0}:Pick<SceneProps,"ava
   return <g data-player="full-body" data-avatar={avatar} data-stroke-frame={frame}>
     <ellipse cx="695" cy="420" rx="91" ry="7" fill="#4a2d21" opacity=".19"/>
     <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
-      {(["male","female"] as const).flatMap(sex=>strokeFrames.map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width="281.6" height="281.6" preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>))}
+      {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width={sex==="female"?322.56:281.6} height={sex==="female"?322.56:281.6} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>))}
     </g>
   </g>;
 }
