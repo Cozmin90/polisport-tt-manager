@@ -21,36 +21,41 @@ type SceneProps = {
 
 const Room = memo(function Room() {
   return <>
-    <image href="/tombola/sala-rectorat.webp" width="680" height="340" preserveAspectRatio="xMidYMin slice"/>
+    <rect width="810" height="440" fill="#b28b66"/>
+    <image href="/tombola/sala-rectorat.webp" width="810" height="367" preserveAspectRatio="xMidYMin slice"/>
     <g fill="#524c3f" opacity=".58" fontSize="11" fontFamily="'Segoe Print', 'Bradley Hand', Georgia, serif" fontStyle="italic">
       <text transform="translate(63 266) rotate(-7)">U = R·I</text>
       <text transform="translate(369 238) rotate(5)">∫ cafea dt</text>
     </g>
-    <rect x="16" width="14" height="340" fill="url(#mug-wall-shadow)"/>
-    <rect width="16" height="340" fill="url(#mug-masonry)"/>
-    <path d="M14.5 0V340" stroke="#cab6a2" strokeWidth="2"/>
-    <path d="M16 0V340" stroke="#5e5349" strokeWidth="1.2"/>
+    <rect x="16" y="365" width="794" height="75" fill="url(#mug-floor)"/>
+    <path d="M16 365H810" stroke="#75543e" strokeWidth="5"/>
+    <g stroke="#795136" strokeOpacity=".35" strokeWidth=".8"><path d="M16 385H810M16 410H810M75 366L18 440M230 366L205 440M385 366L389 440M540 366L568 440M695 366L746 440"/></g>
+    <rect x="16" width="14" height="440" fill="url(#mug-wall-shadow)"/>
+    <rect width="16" height="440" fill="url(#mug-masonry)"/>
+    <path d="M14.5 0V440" stroke="#cab6a2" strokeWidth="2"/>
+    <path d="M16 0V440" stroke="#5e5349" strokeWidth="1.2"/>
   </>;
 });
 
-// Each frame includes the hand and racket as one illustrated sprite.
- // Keep the approved contact frame and launch coordinates unchanged.
- const strokeFrames=[
-  {x:522,y:171,w:176,h:169}, // 0 ready
-  {x:520,y:171,w:176,h:169}, // 1 backswing
-  {x:536,y:156,w:177,h:173}, // 2 contact
-  {x:515,y:167,w:177,h:173}, // 3 follow-through
-  {x:530,y:169,w:174,h:174}, // 4 recovery
-  {x:533,y:167,w:174,h:174}, // 5 forward transition
- ];
- function Student({hits,lean,release,strokeVariant=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant">){
+// Full-body cells share a fixed ground plane and preserve the original ball origin.
+export function avatarImage(avatar:Avatar,frame=0){
+  return `/tombola/full-${avatar}-${frame}.${avatar==="male"?"webp":"svg"}`;
+}
+const strokeFrames=[
+  {x:519,y:146.65}, {x:540.45,y:147.2}, {x:519.35,y:147.43},
+  {x:533.85,y:147.75}, {x:531.65,y:146.1}, {x:548.7,y:147.2},
+];
+function Student({avatar,hits,lean,release,strokeVariant=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant">){
   const ms=release*STROKE_DURATION_MS;
   const {frame,shiftX,shiftY,tilt}=spriteStroke(ms,strokeVariant);
   const sway=lean*.12*(release===0?1:Math.min(1,Math.abs(ms-STROKE_CONTACT_MS)/90));
-  return <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 646 325)`} data-player="illustrated-sprite" data-stroke-frame={frame}>
-   {strokeFrames.map((f,i)=><image key={i} href={`/tombola/stroke-player-${i}.webp`} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" opacity={frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>)}
+  return <g data-player="full-body" data-avatar={avatar} data-stroke-frame={frame}>
+    <ellipse cx="695" cy="420" rx="91" ry="7" fill="#4a2d21" opacity=".19"/>
+    <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
+      {(["male","female"] as const).flatMap(sex=>strokeFrames.map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width="281.6" height="281.6" preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"}:undefined}/>))}
+    </g>
   </g>;
- }
+}
 
 function BeerMug({ x }: { x: number }) {
   return <g transform={`translate(${x} 250)`}>
@@ -60,8 +65,9 @@ function BeerMug({ x }: { x: number }) {
 }
 
 export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed }: SceneProps) {
-  return <svg viewBox="0 0 680 340" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
+  return <svg viewBox="0 0 810 440" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
+      <linearGradient id="mug-floor" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#967053"/><stop offset="1" stopColor="#c3976d"/></linearGradient>
       <linearGradient id="mug-wall-shadow"><stop stopColor="#33271c" stopOpacity=".3"/><stop offset="1" stopColor="#49392b" stopOpacity="0"/></linearGradient>
       <pattern id="mug-masonry" width="16" height="48" patternUnits="userSpaceOnUse">
         <rect width="16" height="48" fill="#948575"/><path d="M0 1 16 5v19L0 21ZM0 23l16 3v20L0 43Z" fill="#ad9e8d"/>
@@ -73,14 +79,14 @@ export default function MugCourt({ avatar, hits, lean, release, strokeVariant, p
       <radialGradient id="mug-ball" cx=".32" cy=".24" r=".85"><stop stopColor="#fff8ca"/><stop offset=".56" stopColor="#ffca4d"/><stop offset="1" stopColor="#ce821b"/></radialGradient>
     </defs>
     <Room/>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle}/>
     <g>
-      <path d="M34 310v30m550-30v30" stroke="#413d36" strokeWidth="9"/>
-      <path d="M32 312v28m550-28v28" stroke="#817565" strokeWidth="2"/>
+      <path d="M34 310v110m550-110v110" stroke="#413d36" strokeWidth="9"/>
+      <path d="M32 312v108m550-108v108" stroke="#817565" strokeWidth="2"/>
       <rect x="16" y="300" width="590" height="13" rx="1.2" fill="url(#mug-desk)" stroke="#705239" strokeWidth="1"/>
       <path d="M16 300h589" stroke="#e2bf8a" strokeWidth="2"/>
       <path d="M20 304q130 1.5 230 0t349 1m-574 3q144-1 238 .4t330-.6" fill="none" stroke="#54351e" strokeWidth=".8" opacity=".48"/>
     </g>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle}/>
     {mug !== undefined && <BeerMug x={mug}/>}
     {wallImpactY !== undefined && <path d={`M18 ${wallImpactY-5}l6-4m-6 10 8 2m-7 2 4 5`} fill="none" stroke="#fff0bf" strokeWidth="1.6" strokeLinecap="round"/>}
     {guide && <polyline fill="none" stroke="#514332" opacity=".8" points={guide} strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
