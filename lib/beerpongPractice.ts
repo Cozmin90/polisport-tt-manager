@@ -18,7 +18,7 @@ function roundTenth(value: number) {
 
 export function simulatePracticeFlight(mug: number, angle: number, power: number): Omit<PracticeFlight, "hits"> {
   if (!Number.isInteger(angle) || angle < 15 || angle > 75 ||
-      !Number.isInteger(power) || power < 10 || power > 100) {
+      !Number.isInteger(power) || power < 10 || power > 120) {
     throw new Error("Unghi sau intensitate invalidă.");
   }
   let x = 548;

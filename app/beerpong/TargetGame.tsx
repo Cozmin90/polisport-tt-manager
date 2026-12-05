@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import MugCourt, { type Avatar, type Point } from "./MugCourt";
+import { useEffect, useMemo, useRef, useState } from "react";
+import MugCourt, { avatarImage, type Avatar, type Point } from "./MugCourt";
+import { defaultProfile,specials,catalog,type ArcadeProfile,type ArcadeTable,type ArcadeFlight,type Special } from "../../lib/arcade";
+import { simulatePracticeFlight } from "../../lib/beerpongPractice";
+import {STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
+import {activeCues,createShotAudio,shotCues} from "../../lib/beerpongEffects";
+import arcadeStyles from "./arcade.module.css";
 import styles from "./raffle.module.css";
 
-type Table = { token: string; cups: number[]; hits: number; elapsed: number };
-type Flight = { frames: Point[]; score: number; bounces: number; wall_bounces?: number; hits: number };
+type Table = ArcadeTable;
+type Flight = ArcadeFlight;
 type Props = {
   initialScore: number;
+  profile?: ArcadeProfile;
+  official?: boolean;
+  activate?: (special:Special) => Promise<Table>;
   endsAt?: string;
   serverNow?: string;
   serve: () => Promise<Table>;
@@ -15,6 +23,9 @@ type Props = {
 };
 type Phase = "loading" | "aim" | "sending" | "flying" | "done" | "error";
 const origin: Point = [548, 238];
+const avatarStorageKey="polisport-beerpong-avatar-v1";
+const avatarEvent="polisport-beerpong-avatar-change";
+const soundStorageKey="polisport-beerpong-sound-v1";
 
 function shotMessage(result: Flight) {
   if (!result.score) return "Mingea a ratat halba. 0 puncte.";
@@ -23,14 +34,43 @@ function shotMessage(result: Flight) {
   return "Direct în halbă! +1 punct.";
 }
 
-export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow }: Props) {
+export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow, profile=defaultProfile, official=false, activate }: Props) {
   const [table, setTable] = useState<Table | null>(null);
-  const [avatar, setAvatar] = useState<Avatar>("male");
+  const [avatar,setAvatar]=useState<Avatar>("male");
+  const [shotAvatar,setShotAvatar]=useState<Avatar>("male");
+  useEffect(()=>{
+    const read=()=>{try{const saved=localStorage.getItem(avatarStorageKey);if(saved==="male"||saved==="female")setAvatar(saved)}catch{}};
+    const sync=(e:Event)=>{if(e instanceof CustomEvent&&(e.detail==="male"||e.detail==="female"))setAvatar(e.detail);else read()};
+    read();window.addEventListener(avatarEvent,sync);window.addEventListener("storage",sync);
+    return ()=>{window.removeEventListener(avatarEvent,sync);window.removeEventListener("storage",sync)};
+  },[]);
+  function selectAvatar(value:Avatar){setAvatar(value);try{localStorage.setItem(avatarStorageKey,value)}catch{}window.dispatchEvent(new CustomEvent(avatarEvent,{detail:value}))}
+  const [sound,setSound]=useState(true);
+  const soundOn=useRef(true);
+  const audio=useRef<ReturnType<typeof createShotAudio>>(null);
+  useEffect(()=>{
+    try{soundOn.current=localStorage.getItem(soundStorageKey)!=="off";setSound(soundOn.current)}catch{}
+    return ()=>{audio.current?.close();audio.current=null};
+  },[]);
+  function unlockAudio(){
+    if(!soundOn.current)return;
+    try{audio.current??=createShotAudio();audio.current?.mute(false);audio.current?.unlock()}catch{/* Audio unavailable: gameplay continues silently. */}
+  }
+  function toggleSound(){
+    const next=!soundOn.current;soundOn.current=next;setSound(next);
+    try{localStorage.setItem(soundStorageKey,next?"on":"off")}catch{}
+    if(next)unlockAudio();else audio.current?.mute(true);
+  }
+  const [activating,setActivating]=useState(false);
   const [angle, setAngle] = useState(45);
   const [power, setPower] = useState(65);
   const [hits, setHits] = useState(initialScore);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [frame, setFrame] = useState(0);
+  const [strokeMs,setStrokeMs]=useState(0);
+  const shotStart=useRef(0);
+  const cues=useMemo(()=>flight?shotCues(flight,table?.cups[0]):[],[flight,table]);
+  const [strokeVariant,setStrokeVariant]=useState(0);
   const [now, setNow] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
@@ -60,9 +100,10 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       const received = performance.now();
       clock.current = (received + sent) / 2 - data.elapsed * 1000;
       setFlight(null);
-      setFrame(0);
+      setFrame(0);setStrokeMs(0);
       setNow(received);
       setTable(data);
+      setPower(p=>Math.min(p,data.maxPower??100));
       setHits(data.hits);
       setPhase("aim");
       locked.current = false;
@@ -83,11 +124,13 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   async function launch() {
     if (!table || locked.current || phase !== "aim" || performance.now() >= deadline.current) return;
     locked.current = true;
+    unlockAudio();
+    setShotAvatar(avatar);
     setPhase("sending");
     setMessage("");
     try {
       const result = await finish(table.token, angle, power);
-      if (mounted.current) { setFlight(result); setPhase("flying"); }
+      if (mounted.current) { setStrokeMs(0);setStrokeVariant(Math.floor(Math.random()*3));setFlight(result); setPhase("flying"); }
     } catch (error) {
       if (mounted.current) {
         setMessage(String(error));
@@ -97,62 +140,83 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     }
   }
 
+  async function activateSpecial(special:Special){
+    if(!activate||!table||locked.current||phase!=="aim"||performance.now()>=deadline.current)return;
+    locked.current=true;setActivating(true);setMessage("");
+    const sent=performance.now();
+    try{const data=await activate(special);if(mounted.current){const received=performance.now();clock.current=(sent+received)/2-data.elapsed*1000;setNow(received);setTable(data);setMessage(specials[special].name+" activată pentru 3 lovituri.");}}
+    catch(e){if(mounted.current)setMessage(e instanceof Error?e.message:String(e));}
+    finally{if(mounted.current)setActivating(false);locked.current=false;}
+  }
+
   useEffect(() => {
-    if (phase !== "flying" && (!hits || phase === "loading" || phase === "error")) return;
-    const start = performance.now();
-    let animation = 0;
-    function animate(time: number) {
+    if (phase !== "flying" && phase !== "done" && (!hits || phase === "loading" || phase === "error")) return;
+    if(phase==="flying")shotStart.current=performance.now();
+    const start=shotStart.current;
+    let animation=0,nextCue=0;
+    function animate(time:number){
       setNow(time);
-      if (phase === "flying" && flight) {
-        const last = flight.frames.length - 1;
-        const index = Math.max(0, Math.min(last, Math.floor((time - start) * .06)));
-        setFrame(index);
-        if (index === last) {
-          setHits(flight.hits);
-          setMessage(shotMessage(flight));
-          setPhase("done");
-          return;
+      if ((phase==="flying"||phase==="done")&&flight){
+        const ms=Math.max(0,time-start);
+        setStrokeMs(ms);
+        if(phase==="flying"){
+          const last=Math.max(0,flight.frames.length-1);
+          const index=Math.max(0,Math.min(last,Math.floor((ms-STROKE_CONTACT_MS)*.06)));
+          setFrame(index);
+          while(nextCue<cues.length&&cues[nextCue].ms<=ms){
+            const cue=cues[nextCue++];
+            // Avoid a burst of old sounds when a background tab resumes.
+            if(soundOn.current&&ms-cue.ms<160)audio.current?.play(cue.kind);
+          }
+          if(index===last&&ms>=STROKE_DURATION_MS){
+            setHits(flight.hits);
+            setMessage(shotMessage(flight)+(flight.drop?" Specială obținută: "+specials[flight.drop].name+"!":""));
+            setPhase("done");return;
+          }
         }
       }
-      animation = requestAnimationFrame(animate);
+      animation=requestAnimationFrame(animate);
     }
-    animation = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animation);
-  }, [phase, flight, hits]);
+    animation=requestAnimationFrame(animate);
+    return ()=>cancelAnimationFrame(animation);
+  },[phase,flight,hits,cues]);
 
-  const amplitude = 14 * hits / (hits + 5);
+  const currentSpecial=table?.special??null;
+  const maxPower=table?.maxPower??100;
+  const guideCount=table?.guideCount??11;
+  const shotProfile={...profile,wood:table?.shotWood??profile.wood,rubber:table?.shotRubber??profile.rubber};
+  const amplitude = currentSpecial==="sober"?0:14 * hits / (hits + 5);
   const sway = (now - clock.current) / 1000 * (2.2 + amplitude / 8);
   const lean = amplitude * Math.sin(sway);
-  const radians = Math.min(75, Math.max(15, Math.round(angle + lean))) * Math.PI / 180;
-  const speed = 180 + 3 * Math.min(100, Math.max(10, Math.round(power + .65 * amplitude * Math.sin(sway * 1.37))));
-  const ready = phase === "aim";
+  const actualAngle=Math.min(75,Math.max(15,Math.round(angle+lean)));
+  const actualPower=Math.min(maxPower,Math.max(10,Math.round(power+.65*amplitude*Math.sin(sway*1.37))));
+  const radians=actualAngle*Math.PI/180;
+  const speed=180+3*actualPower;
+  const ready=phase==="aim"&&!activating;
   const dizziness = Math.round(100 * amplitude / 14);
-  const guide = ready ? Array.from({ length: 11 }, (_, i) => {
-    const t = i * .027;
-    return [origin[0] - speed * Math.cos(radians) * t, origin[1] - speed * Math.sin(radians) * t + 290 * t * t].join(",");
-  }).join(" ") : undefined;
-  const ball = flight?.frames[frame] ?? origin;
-  const trail = flight?.frames.slice(Math.max(0, frame - 22), frame + 1) ?? [];
-  // The ball reverses horizontally at its left limit (x=22). Show a brief impact there.
-  const wallContact = flight?.wall_bounces ? trail.slice(-6).find(p => p[0] <= 25) : undefined;
-  const release = phase === "flying" && frame < 22 ? Math.sin(Math.PI * frame / 22) : 0;
+  const preview=ready&&currentSpecial==="precision"&&table?.cups[0]!==undefined?simulatePracticeFlight(table.cups[0],actualAngle,actualPower).frames:undefined;
+  const guide=preview?preview.slice(0,Math.max(2,Math.ceil(preview.length*.9))).filter((_,i)=>i%2===0).map(p=>p.join(",")).join(" "):ready?Array.from({length:guideCount},(_,i)=>{const t=i*.027;return [origin[0]-speed*Math.cos(radians)*t,origin[1]-speed*Math.sin(radians)*t+290*t*t].join(",")}).join(" "):undefined;
+  const ball = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?origin:flight?.frames[frame] ?? origin;
+  const trail = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?[]:flight?.frames.slice(Math.max(0, frame - 22), frame + 1)??[];
+  const showingShot=phase==="flying"||phase==="done";
+  const endMs=flight?STROKE_CONTACT_MS+Math.max(0,flight.frames.length-1)*1000/60:Infinity;
+  const reactionMs=Math.max(0,strokeMs-Math.max(STROKE_DURATION_MS,endMs));
+  const reaction=phase==="done"&&flight?(flight.score?"success":"miss"):undefined;
+  const effects=showingShot?activeCues(cues,strokeMs):[];
+  const ballInMug=Boolean(showingShot&&flight?.score&&strokeMs>=endMs);
+  const release = phase === "flying" ? Math.min(1,strokeMs/STROKE_DURATION_MS) : 0;
 
   return <div className={styles.game}>
-    <h3>Țintește halba</h3>
-    <p>Reglează unghiul și intensitatea, apoi urmărește linia punctată pentru a alege momentul lansării. Poți folosi masa și peretele din stânga pentru ricoșeu.</p>
-    <fieldset>
-      <legend>Personaj</legend>
-      {(["male", "female"] as const).map(value =>
-        <label key={value}><input type="radio" name="personaj" checked={avatar === value}
-          disabled={phase === "flying" || phase === "sending"} onChange={() => setAvatar(value)}/>
-          {value === "male" ? "Bărbat" : "Fată"}
-        </label>
-      )}
-    </fieldset>
+    <h3>Țintește halba cu paleta</h3>
+    <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
+    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
+    <fieldset className={arcadeStyles.avatarPicker}><legend>Alege avatarul</legend>{(["male","female"] as const).map(value=><button key={value} type="button" className={arcadeStyles.avatarChoice} aria-pressed={avatar===value} disabled={phase==="sending"||phase==="flying"} onClick={()=>selectAvatar(value)}><img src={avatarImage(value)} alt="" width="58" height="58"/><span>{value==="male"?"Băiat":"Fată"}</span>{avatar===value&&<span aria-hidden="true">✓</span>}</button>)}</fieldset>
+    <div className={styles.soundBar}><button type="button" className={styles.soundToggle} aria-pressed={sound} onClick={toggleSound}>{sound?"🔊 Sunet activ":"🔇 Sunet oprit"}</button></div>
     <div className={styles.court}>
-      <MugCourt avatar={avatar} hits={hits} lean={lean} release={release} mug={table?.cups[0]}
-        ball={ball} trail={trail} guide={guide} wallImpactY={phase === "flying" ? wallContact?.[1] : undefined}
-        landed={(phase === "done" || phase === "loading") && Boolean(flight?.score)}/>
+      <MugCourt avatar={phase==="sending"||phase==="flying"?shotAvatar:avatar} paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} strokeVariant={strokeVariant} mug={table?.cups[0]}
+        ball={ball} trail={showingShot?trail:[]} guide={guide}
+        idle={phase==="aim"} reaction={reaction} reactionMs={reactionMs} effects={effects}
+        moving={phase==="flying"&&strokeMs>=STROKE_CONTACT_MS&&strokeMs<endMs} landed={ballInMug||(phase==="loading"&&Boolean(flight?.score))}/>
       <div className={styles.hud}>
         <div className={styles.readouts}>
           <div className={styles.score}><span>Scor</span><strong>{hits}</strong></div>
@@ -163,16 +227,17 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
         </div>
         <button className={styles.throwButton} type="button"
           disabled={!ready && phase !== "error"}
-          aria-label={phase === "error" ? "Reîncearcă pregătirea mingii" : "Aruncă mingea"}
+          aria-label={phase === "error" ? "Reîncearcă pregătirea mingii" : "Lovește mingea"}
           onClick={phase === "error" ? () => { setMessage(""); setRound(r => r + 1); } : launch}>
-          {phase === "error" ? "Reîncearcă" : "Aruncă"}
+          {phase === "error" ? "Reîncearcă" : "Lovește"}
         </button>
       </div>
     </div>
     <p role="status" className={styles.feedback}>{message}</p>
+    {activate&&<div className={arcadeStyles.specialBar}><strong>Speciale {official?"· concurs ("+(table?.used??0)+"/3 folosite)":"· test gratuit"}</strong><p>{official?"O activare consumă speciala. Fiecare tip este utilizabil o singură dată pe ediție.":"Testează specialele obținute fără să le consumi pentru concurs."}</p>{currentSpecial&&<div className={arcadeStyles.active}>{specials[currentSpecial].icon} {specials[currentSpecial].name} · {table?.remaining??0} lovituri rămase</div>}<div className={arcadeStyles.specialGrid}>{(Object.keys(specials) as Special[]).map(id=>{const used=official&&(table?.usedTypes??[]).includes(id);return <div key={id} className={arcadeStyles.special}><b>{specials[id].icon} {specials[id].name} · {profile.specials[id]}</b><p>{specials[id].description}</p><button type="button" disabled={!ready||!!currentSpecial||!profile.specials[id]||used||(official&&(table?.used??0)>=3)} onClick={()=>void activateSpecial(id)}>{used?"Folosită":profile.specials[id]?"Activează":"De obținut"}</button></div>})}</div></div>}
     <div className={styles.dates}>
       <label>Unghi · {angle}°<input type="range" min="15" max="75" value={angle} disabled={!ready} onChange={e => setAngle(Number(e.target.value))}/></label>
-      <label>Intensitate · {power}%<input type="range" min="10" max="100" value={power} disabled={!ready} onChange={e => setPower(Number(e.target.value))}/></label>
+      <label>Intensitate · {power}%<input type="range" min="10" max={maxPower} value={power} disabled={!ready} onChange={e => setPower(Number(e.target.value))}/></label>
     </div>
   </div>;
 }

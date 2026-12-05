@@ -1,57 +1,14 @@
 "use client";
-
-import { useState } from "react";
-import { createPracticeEngine } from "../../lib/beerpongPractice";
+import {useState} from "react";
+import {createPracticeEngine} from "../../lib/beerpongPractice";
+import {arcade,type ArcadeProfile,type ArcadeTable,type ArcadeFlight,type Special} from "../../lib/arcade";
 import TargetGame from "./TargetGame";
 import styles from "./raffle.module.css";
-
-/**
- * The standalone demo deliberately uses no authentication, network requests
- * or edition IDs. Results exist only in this browser session.
- */
-export default function PracticeMode() {
-  const [started, setStarted] = useState(false);
-  const [engine, setEngine] = useState(createPracticeEngine);
-  const [session, setSession] = useState(0);
-
-  function restart() {
-    setEngine(createPracticeEngine());
-    setSession(value => value + 1);
-    setStarted(true);
-  }
-
-  return (
-    <section id="demo" className={styles.practiceSection} aria-labelledby="demo-title">
-      <div className={styles.practiceIntro}>
-        <div>
-          <span className={styles.practiceKicker}>◎ MOD DEMO · DISPONIBIL ORICÂND</span>
-          <h2 id="demo-title">Antrenează-te la BeerPong</h2>
-          <p>Testează-ți precizia și încearcă să nimerești halba. Aceeași minge, aceleași ricoșeuri și același joc ca în competiție!</p>
-          <div className={styles.practiceFacts}>
-            <span>Fără cont</span>
-            <span>Fără limită de timp</span>
-            <span>Oricâte aruncări</span>
-          </div>
-          <div className={styles.practiceActions}>
-            <button type="button" className={styles.practiceStart} onClick={() => setStarted(value => !value)}
-              aria-expanded={started} aria-controls="beerpong-practice-game">
-              {started ? "Ascunde jocul" : "Joacă demo gratuit"} <span aria-hidden="true">{started ? "↑" : "→"}</span>
-            </button>
-            {started && <button type="button" className={styles.practiceReset} onClick={restart}>Reia de la zero ↺</button>}
-          </div>
-        </div>
-        <div className={styles.practiceDecoration} aria-hidden="true">
-          <span className={styles.practiceBall}>●</span>
-          <span className={styles.practiceArc}>⌁</span>
-          <span className={styles.practiceCup}>★</span>
-        </div>
-      </div>
-      {started && (
-        <div id="beerpong-practice-game" className={styles.practiceGame}>
-          <p className={styles.practiceDisclaimer}>Mod de antrenament · Scorul rămâne doar în această sesiune și nu se adaugă în clasamentele sau premiile competițiilor.</p>
-          <TargetGame key={session} serve={engine.serve} finish={engine.finish} initialScore={0}/>
-        </div>
-      )}
-    </section>
-  );
+export default function PracticeMode({signedIn,profile,onProfile}:{signedIn:boolean;profile:ArcadeProfile;onProfile:(p:ArcadeProfile)=>void}){
+ const [started,setStarted]=useState(false),[engine,setEngine]=useState(createPracticeEngine),[session,setSession]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function serve(){if(!signedIn)return engine.serve();const result=await arcade<ArcadeTable>("serve");if(result.profile)onProfile(result.profile);return result}
+ async function finish(token:string,angle:number,power:number){if(!signedIn)return engine.finish(token,angle,power);const result=await arcade<ArcadeFlight>("throw",{token,angle,power});if(result.profile)onProfile(result.profile);return result}
+ async function activate(special:Special){const result=await arcade<ArcadeTable>("activate",{special});if(result.profile)onProfile(result.profile);return result}
+ async function restart(){if(busy)return;setBusy(true);setError("");try{if(signedIn)onProfile(await arcade<ArcadeProfile>("reset"));else setEngine(createPracticeEngine());setSession(n=>n+1);setStarted(true)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ return <section id="demo" className={styles.practiceSection} aria-labelledby="demo-title"><div className={styles.practiceIntro}><div><span className={styles.practiceKicker}>◎ MOD DEMO · DISPONIBIL ORICÂND</span><h2 id="demo-title">Antrenează-te la BeerPong</h2><p>{signedIn?"Fiecare reușită îți aduce 1 punct Arcade. Poți câștiga speciale aleatoriu, cumpăra palete și pregăti competiția.":"Testează jocul. Intră în cont pentru a câștiga puncte și speciale."}</p><div className={styles.practiceFacts}><span>{signedIn?"★ "+profile.coins+" puncte Arcade":"Fără cont"}</span><span>Fără limită de timp</span><span>{signedIn?"Speciale salvate":"Oricâte lovituri"}</span></div><div className={styles.practiceActions}><button type="button" className={styles.practiceStart} onClick={()=>setStarted(v=>!v)} aria-expanded={started} aria-controls="beerpong-practice-game">{started?"Ascunde jocul":"Joacă demo gratuit"} <span aria-hidden="true">{started?"↑":"→"}</span></button>{started&&<button type="button" className={styles.practiceReset} disabled={busy} onClick={()=>void restart()}>Reia scorul de la zero ↺</button>}</div>{error&&<p role="alert">{error}</p>}</div><div className={styles.practiceDecoration} aria-hidden="true"><span className={styles.practiceBall}>●</span><span className={styles.practiceArc}>⌁</span><span className={styles.practiceCup}>★</span></div></div>{started&&<div id="beerpong-practice-game" className={styles.practiceGame}><p className={styles.practiceDisclaimer}>{signedIn?"Punctele și specialele rămân în cont. Scorul demo nu se adaugă în clasamentul oficial. Resetarea scorului nu șterge inventarul.":"Scorul rămâne local; autentifică-te pentru progresul Arcade."}</p><TargetGame key={session} serve={serve} finish={finish} activate={signedIn?activate:undefined} profile={profile} initialScore={signedIn?profile.hits:0}/></div>}</section>;
 }
