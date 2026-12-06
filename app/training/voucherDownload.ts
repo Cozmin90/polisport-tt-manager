@@ -9,14 +9,14 @@
  * locally; the fixed artwork remains pixel-identical outside those regions.
  * Only the serial digits and handwritten holder are painted for named vouchers.
  * Unclaimed gifts additionally require their existing redemption code.
- * The same renderer is used for past and future manually-issued vouchers.
+ * The same renderer is used for past and future manually-issued and BeerPong vouchers.
  *
  * For gift codes, drawing and downloading both happen locally in the user's
  * browser. No image is uploaded to an external service.
  */
 export type TrainingVoucherImage = {
   serial: string;
-  source: "gift" | "admin";
+  source: "gift" | "admin" | "beerpong";
   recipient: string | null;
   claimed: boolean;
   code: string | null;

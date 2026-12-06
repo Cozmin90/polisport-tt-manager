@@ -10,7 +10,7 @@ import { downloadTrainingVoucher, type TrainingVoucherImage } from "./voucherDow
 type Slot = {id:string; starts:string; ends:string; coach:string; location:string; notes:string; kind:"individual"|"group"; capacity:number; accepts_vouchers:boolean; reserved_vouchers:number; approval:boolean; cancelled:boolean; free:number; standard_free:number; pending:number};
 type Booking = {id:string; slot_id:string; status:string; name:string|null; voucher_serial:string|null; voucher_source:string|null; mine:boolean};
 type Voucher = {id:string; serial:string; source:string; edition_title:string|null; state:string};
-type Issued = {serial:string; code:string|null; source:string; claimed:boolean; state:string};
+type Issued = {serial:string; code:string|null; source:string; recipient?:string|null; claimed:boolean; state:string};
 type View = {admin:boolean; slots:Slot[]; bookings:Booking[]; vouchers:Voucher[]; issued:Issued[]};
 type Player = {id:string; name:string};
 const statuses:Record<string,string>={PENDING:"În așteptare",CONFIRMED:"Confirmat",COMPLETED:"Efectuat",CANCELLED:"Anulat",REJECTED:"Respins",AVAILABLE:"Disponibil",RESERVED:"Rezervat",USED:"Utilizat"};
@@ -118,10 +118,10 @@ function IssuedVoucherRow({voucher}:{voucher:Issued}){
  }
  return <article className={styles.voucherBooking}>
   <div className={styles.issuedVoucherInfo}>
-   <strong>🎟 Voucher nr. {voucher.serial}</strong>
-   <p className={styles.meta}>{sources[voucher.source]} · {voucher.state==="USED"?"Utilizat":voucher.source==="admin"?"Atribuit direct unui jucător":voucher.claimed?"Revendicat":"Nerevendicat"}</p>
+   <strong>🎟 Voucher nr. {voucher.serial}{voucher.recipient ? ` · ${voucher.recipient}` : ""}</strong>
+   <p className={styles.meta}>{sources[voucher.source]} · {voucher.state==="USED"?"Utilizat":voucher.source==="beerpong"?"Câștigat la competiția BeerPong":voucher.source==="admin"?"Atribuit direct unui jucător":voucher.claimed?"Revendicat":"Nerevendicat"}</p>
    {voucher.code&&<><small>Cod privat de transmis beneficiarului</small><code className={styles.code}>{voucher.code}</code></>}
-   {voucher.source==="admin"&&<small>Voucher nominal: este deja în contul beneficiarului și nu necesită cod de revendicare.</small>}
+   {(voucher.source==="admin"||voucher.source==="beerpong")&&<small>Voucher nominal: este deja în contul beneficiarului și nu necesită cod de revendicare.</small>}
    {downloadError&&<p role="alert" className={styles.downloadError}>{downloadError}</p>}
   </div>
   <div className={styles.issuedVoucherActions}>
@@ -256,7 +256,7 @@ export default function Training(){
       <AdminSlotList slots={pastAdminSlots} bookings={view.bookings} busy={busy} run={run}/>}
    </div>
   </details>
-  <h3>Vouchere emise manual</h3><p className={styles.meta}>Descarcă fiecare voucher ca imagine PNG, gata de transmis pe WhatsApp. Voucherele atribuite direct sunt nominale, iar cele cadou nerevendicate includ codul unic.</p><div className={styles.list}>{view.issued.length===0?<p>Nu ai emis încă vouchere manual.</p>:view.issued.map((v,i)=><IssuedVoucherRow key={v.serial+"-"+i} voucher={v}/>)}</div></section>}
+  <h3>Vouchere emise și câștigate la BeerPong</h3><p className={styles.meta}>Descarcă fiecare voucher ca imagine PNG, gata de transmis pe WhatsApp. Voucherele BeerPong și cele atribuite direct sunt nominale; cele cadou nerevendicate includ codul unic.</p><div className={styles.list}>{view.issued.length===0?<p>Nu există încă vouchere emise.</p>:view.issued.map((v,i)=><IssuedVoucherRow key={v.serial+"-"+i} voucher={v}/>)}</div></section>}
  </>}
  </main>;
 }

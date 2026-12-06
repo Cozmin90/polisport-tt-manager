@@ -9,6 +9,7 @@ export type PrizeSettings = {
 };
 
 const maxSerial = 2147483647;
+const maxAutomaticPrizes = 10000;
 const pageSize = 5;
 const formatSerial = (value: number) => String(value).padStart(3, "0");
 
@@ -19,6 +20,8 @@ export function readPrizePlan(settings: PrizeSettings) {
   let error = "";
   if (!Number.isInteger(count) || count < 1 || count > maxSerial) {
     error = "Introdu un număr întreg de premii, de cel puțin 1.";
+  } else if (!numbers.length && count > maxAutomaticPrizes) {
+    error = "Numerotarea automată permite maximum 10.000 de premii.";
   } else if (numbers.length && (numbers.length !== count || new Set(numbers).size !== count ||
       numbers.some(n => !Number.isInteger(n) || n < 1 || n > maxSerial))) {
     error = "Introdu câte un număr de voucher distinct și pozitiv pentru fiecare loc premiat.";
@@ -48,10 +51,10 @@ export default function PrizeFields({ value, onChange }: {
     <details>
       <summary>Numere și imagini pentru vouchere</summary>
       <div><label htmlFor="voucher-serials">Numere personalizate (opțional)</label></div>
-      <input id="voucher-serials" type="text" placeholder="De exemplu 002, 004" value={value.serials}
+      <input id="voucher-serials" type="text" placeholder="Lasă gol pentru numerotare automată" value={value.serials}
         onChange={event => { setPage(0); onChange({ ...value, serials: event.target.value }); }}/>
-      <p>Modelele PoliSport 001–005 sunt deja disponibile. Poți alege alte serii, în ordinea locurilor premiate, sau poți încărca propriile imagini.</p>
-      {visible.map(({rank, serial}) => <div key={serial}>
+      <p>Seriile se alocă automat după ultimul voucher emis sau rezervat, dacă lași câmpul gol. Se folosește modelul clasic PoliSport. Dacă introduci serii libere explicit, poți încărca și imagini personalizate.</p>
+      {plan.numbers.length > 0 && visible.map(({rank, serial}) => <div key={serial}>
         <label htmlFor={`voucher-${serial}`}>Locul {rank} · Voucher {formatSerial(serial)}</label>
         <input id={`voucher-${serial}`} type="file" accept="image/png,image/jpeg" onChange={event => {
           const file = event.target.files?.[0];
@@ -67,7 +70,7 @@ export default function PrizeFields({ value, onChange }: {
             onChange({ ...value, files });
           }}>Elimină</button></span>}
       </div>)}
-      {pages > 1 && <div>
+      {plan.numbers.length > 0 && pages > 1 && <div>
         <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Locurile anterioare</button>{" "}
         <span>{start + 1}–{Math.min(start + pageSize, plan.count)} din {plan.count}</span>{" "}
         <button type="button" disabled={current + 1 === pages} onClick={() => setPage(current + 1)}>Locurile următoare</button>

@@ -1,4 +1,5 @@
 import { play, serialLabel } from "../../lib/beerPong";
+import { downloadTrainingVoucher } from "../training/voucherDownload";
 
 async function loadImage(src: string) {
   const image = new Image();
@@ -30,22 +31,11 @@ export async function downloadVoucher(id: string) {
   if (prize.image) {
     ctx.drawImage(await loadImage(prize.image), 0, 0, canvas.width, canvas.height);
   } else {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "#126432";
-    ctx.lineWidth = 12;
-    ctx.strokeRect(25, 25, 1441, 1005);
-    ctx.fillStyle = "#10452a";
-    ctx.font = "bold 48px Georgia";
-    ctx.fillText("PoliSport Table Tennis", 90, 150);
-    ctx.fillText("Voucher nr. " + serialLabel(prize.number), 895, 150, 500);
-    ctx.font = "bold 96px Georgia";
-    ctx.fillText("VOUCHER CADOU", 90, 380);
-    ctx.font = "48px Georgia";
-    ctx.fillText("1 antrenament gratuit de tenis de masă", 90, 500);
-    ctx.fillText("Nume", 100, 620);
-    ctx.font = "36px Georgia";
-    ctx.fillText("Programare necesară · PoliSport-TT, Universitatea Politehnica din București", 85, 810);
+    await downloadTrainingVoucher({
+      serial: serialLabel(prize.number), source: "beerpong", recipient: prize.name,
+      claimed: true, code: null, used: false
+    });
+    return;
   }
   ctx.fillStyle = "#143e2a";
   ctx.font = 'italic 55px "Segoe Script", "Brush Script MT", cursive';

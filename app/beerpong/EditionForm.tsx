@@ -38,7 +38,7 @@ export default function EditionForm({ onPublish }: { onPublish: (id: string) => 
         throw new Error("Închiderea trebuie să fie după deschidere și în viitor.");
       }
       const images: Record<number, string> = {};
-      for (const [number, file] of Object.entries(prizes.files)) {
+      for (const [number, file] of (plan.numbers.length ? Object.entries(prizes.files) : [])) {
         const n = Number(number);
         if (plan.numbers.length ? plan.numbers.includes(n) : n >= 1 && n <= plan.count) {
           images[n] = await prepareTemplate(file);
