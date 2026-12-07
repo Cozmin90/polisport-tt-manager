@@ -60,7 +60,7 @@ function canvasContext(w=SIZE,h=SIZE){
 let maskPromise:Promise<Uint8ClampedArray[]>|undefined;
 function loadMasks(){
  if(!maskPromise){
-  maskPromise=loadImage("/tombola/avatar-mask-atlas-v1.png").then(image=>{
+  maskPromise=loadImage("/tombola/avatar-mask-atlas-v2.png").then(image=>{
    if(image.naturalWidth!==1536||image.naturalHeight!==2048)throw new Error("Măștile avatarului nu au dimensiunile corecte.");
    const {ctx}=canvasContext(1536,2048);ctx.drawImage(image,0,0);
    return Array.from({length:12},(_,i)=>ctx.getImageData(i%3*SIZE,Math.floor(i/3)*SIZE,SIZE,SIZE).data);
