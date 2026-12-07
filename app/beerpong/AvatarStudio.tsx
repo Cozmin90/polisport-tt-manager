@@ -1,6 +1,6 @@
 "use client";
 import {createContext,useContext,useEffect,useMemo,useState,type ReactNode} from "react";
-import {defaultAvatarSettings,defaultLook,normalizeAvatarSettings,originalFrames,lookKey,isOriginal,renderAvatarFrames,skinOptions,hairOptions,type Avatar,type AvatarLook,type AvatarSettings} from "../../lib/beerpongAvatar";
+import {defaultAvatarSettings,defaultLook,normalizeAvatarSettings,originalFrames,lookKey,isOriginal,renderAvatarFrames,skinOptions,hairOptions,hairstyleOptions,type Avatar,type AvatarLook,type AvatarSettings} from "../../lib/beerpongAvatar";
 import {spriteStroke,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 import styles from "./arcade.module.css";
 
@@ -86,6 +86,7 @@ export default function AvatarStudio(){
     <div className={styles.avatarControls}>
      <fieldset><legend>Personaj</legend><div className={styles.avatarTypes}>{(["male","female"] as const).map(sex=><button type="button" key={sex} aria-pressed={selected===sex} onClick={()=>setSelected(sex)}><img src={frames[sex][0]} alt="" width="68" height="68"/>{sex==="male"?"Băiat":"Fată"}</button>)}</div></fieldset>
      <fieldset><legend>Nuanța pielii</legend><div className={styles.avatarSwatches}>{skinOptions.map(option=><button type="button" key={option.id} aria-pressed={look.skin===option.id} onClick={()=>setLook(selected,{skin:option.id})}><i style={{backgroundColor:option.color}} aria-hidden="true"/><span>{option.label}</span></button>)}</div></fieldset>
+     <fieldset><legend>Frizură / coafură</legend><div className={styles.hairstyleCatalog}>{hairstyleOptions[selected].map(option=><button type="button" key={option.id} aria-pressed={look.hairstyle===option.id} onClick={()=>setLook(selected,{hairstyle:option.id})}><svg viewBox={`${option.column*160} ${selected==="male"?0:128} 160 128`} aria-hidden="true"><image href="/tombola/hair-catalog-v1.webp" width="480" height="256"/></svg><span>{option.label}</span></button>)}</div></fieldset>
      <fieldset><legend>Culoarea părului</legend><div className={styles.avatarSwatches}>{hairOptions.map(option=><button type="button" key={option.id} aria-pressed={look.hair===option.id} onClick={()=>setLook(selected,{hair:option.id})}><i style={{backgroundColor:option.color}} aria-hidden="true"/><span>{option.label}</span></button>)}</div></fieldset>
      <button type="button" className={styles.avatarReset} onClick={()=>setLook(selected,defaultLook)}>↺ Revino la aspectul original</button>
      <p className={styles.details}>Alegerile pentru băiat și fată se păstrează separat în browserul tău. Nu consumă puncte Arcade.</p>

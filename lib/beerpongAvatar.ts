@@ -18,15 +18,21 @@ export const hairOptions=[
 ] as const;
 export type Skin=typeof skinOptions[number]["id"];
 export type Hair=typeof hairOptions[number]["id"];
-export type AvatarLook={skin:Skin;hair:Hair};
+// Each alternative has six independently aligned, local head-region patches.
+export const hairstyleOptions={
+ male:[{id:"original",label:"Original",column:0},{id:"short",label:"Volum redus",column:1},{id:"swept",label:"Pieptănat lateral",column:2}],
+ female:[{id:"original",label:"Coadă de cal",column:0},{id:"shorttail",label:"Coadă scurtă",column:1},{id:"bun",label:"Coc sport",column:2}],
+} as const;
+export type Hairstyle=typeof hairstyleOptions[Avatar][number]["id"];
+export type AvatarLook={skin:Skin;hair:Hair;hairstyle:Hairstyle};
 export type AvatarSettings={selected:Avatar;looks:Record<Avatar,AvatarLook>};
-export const defaultLook:AvatarLook={skin:"original",hair:"original"};
+export const defaultLook:AvatarLook={skin:"original",hair:"original",hairstyle:"original"};
 export const defaultAvatarSettings:AvatarSettings={selected:"male",looks:{male:{...defaultLook},female:{...defaultLook}}};
 export function normalizeAvatarSettings(raw:unknown):AvatarSettings{
  const obj=raw&&typeof raw==="object"?raw as Partial<AvatarSettings>:{};
  function look(sex:Avatar):AvatarLook{
   const v=obj.looks?.[sex];
-  return {skin:skinOptions.some(o=>o.id===v?.skin)?v!.skin:"original",hair:hairOptions.some(o=>o.id===v?.hair)?v!.hair:"original"};
+  return {skin:skinOptions.some(o=>o.id===v?.skin)?v!.skin:"original",hair:hairOptions.some(o=>o.id===v?.hair)?v!.hair:"original",hairstyle:hairstyleOptions[sex].some(o=>o.id===v?.hairstyle)?v!.hairstyle:"original"};
  }
  return {selected:obj.selected==="female"?"female":"male",looks:{male:look("male"),female:look("female")}};
 }
@@ -35,8 +41,8 @@ export const originalFrames:Record<Avatar,string[]>={
  male:Array.from({length:6},(_,i)=>avatarImage("male",i)),
  female:Array.from({length:6},(_,i)=>avatarImage("female",i)),
 };
-export function lookKey(look:AvatarLook){return look.skin+"/"+look.hair}
-export function isOriginal(look:AvatarLook){return look.skin==="original"&&look.hair==="original"}
+export function lookKey(look:AvatarLook){return look.skin+"/"+look.hair+"/"+look.hairstyle}
+export function isOriginal(look:AvatarLook){return look.skin==="original"&&look.hair==="original"&&look.hairstyle==="original"}
 const SIZE=512;
 const images=new Map<string,Promise<HTMLImageElement>>();
 function loadImage(src:string){
@@ -81,16 +87,54 @@ function loadSources(sex:Avatar){
  }
  return p;
 }
+// Local patches are 288x128 and begin at (128,0) in the original 512px sprite.
+// Patch mask: R=skin, G=hair, B=replace pixel (even when new alpha is zero).
+// Original face, body and all other pixels stay in the approved source image.
+const PATCH_W=288,PATCH_H=128,PATCH_X=128;
+type HairPatch={pixels:Uint8ClampedArray;mask:Uint8ClampedArray};
+let hairPatchesPromise:Promise<HairPatch[]>|undefined;
+function loadHairPatches(){
+ if(!hairPatchesPromise){
+  hairPatchesPromise=Promise.all([loadImage("/tombola/hair-patches-v1.png"),loadImage("/tombola/hair-patch-masks-v1.png")]).then(([image,mask])=>{
+   const w=PATCH_W*3,h=PATCH_H*8;
+   if(image.naturalWidth!==w||image.naturalHeight!==h||mask.naturalWidth!==w||mask.naturalHeight!==h)throw new Error("Catalogul de coafuri nu s-a încărcat corect.");
+   const a=canvasContext(w,h).ctx,b=canvasContext(w,h).ctx;
+   a.drawImage(image,0,0);b.drawImage(mask,0,0);
+   return Array.from({length:24},(_,i)=>{
+    const x=i%3*PATCH_W,y=Math.floor(i/3)*PATCH_H;
+    return {pixels:a.getImageData(x,y,PATCH_W,PATCH_H).data,mask:b.getImageData(x,y,PATCH_W,PATCH_H).data};
+   });
+  });
+  void hairPatchesPromise.catch(()=>{hairPatchesPromise=undefined});
+ }
+ return hairPatchesPromise;
+}
+function patchOffset(sex:Avatar,style:Hairstyle){
+ const index=hairstyleOptions[sex].findIndex(o=>o.id===style);
+ return index<=0?-1:((sex==="male"?0:2)+index-1)*6;
+}
+function applyHairPatch(pixels:Uint8ClampedArray,mask:Uint8ClampedArray,patch:HairPatch){
+ for(let y=0;y<PATCH_H;y++)for(let x=0;x<PATCH_W;x++){
+  const from=(y*PATCH_W+x)*4;
+  if(!patch.mask[from+2])continue;
+  const to=(y*SIZE+PATCH_X+x)*4;
+  pixels.set(patch.pixels.subarray(from,from+4),to);
+  mask[to]=patch.mask[from];mask[to+1]=patch.mask[from+1];
+ }
+}
 export async function renderAvatarFrames(sex:Avatar,look:AvatarLook,cancelled:()=>boolean=()=>false):Promise<string[]|null>{
  if(isOriginal(look))return originalFrames[sex];
- const [masks,src]=await Promise.all([loadMasks(),loadSources(sex)]);
+ const offset=patchOffset(sex,look.hairstyle);
+ const [masks,src,patches]=await Promise.all([loadMasks(),loadSources(sex),offset>=0?loadHairPatches():Promise.resolve(null)]);
  const skin=skinOptions.find(o=>o.id===look.skin)??skinOptions[0];
  const hair=hairOptions.find(o=>o.id===look.hair)??hairOptions[0];
  const out:string[]=[];
  const {canvas,ctx}=canvasContext();
  for(let i=0;i<6;i++){
   if(cancelled())return null;
-  const pixels=new Uint8ClampedArray(src[i].data),mask=masks[(sex==="male"?0:6)+i];
+  const pixels=new Uint8ClampedArray(src[i].data),baseMask=masks[(sex==="male"?0:6)+i];
+  const mask=patches?new Uint8ClampedArray(baseMask):baseMask;
+  if(patches)applyHairPatch(pixels,mask,patches[offset+i]);
   for(let k=0;k<pixels.length;k+=4){
    if(!pixels[k+3])continue;
    const sw=look.skin==="original"?0:mask[k]/255,hw=look.hair==="original"?0:mask[k+1]/255;

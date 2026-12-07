@@ -31,3 +31,9 @@
 .avatarStudio .avatarTypes button[aria-pressed=true],.avatarStudio .avatarSwatches button[aria-pressed=true]{border:2px solid #247a50;background:#e7f5eb!important;box-shadow:0 0 0 1px #247a50}
 .avatarStudio button:focus-visible{outline:2px solid #206a4a;outline-offset:3px}
 @media(max-width:620px){.avatarEditorGrid{grid-template-columns:1fr}.avatarModel img{max-width:300px}.avatarClose{position:absolute;top:8px;left:8px;display:grid;gap:3px;justify-items:center}.avatarClose svg{width:74px;height:60px}.avatarControls fieldset{margin-bottom:.55rem!important}}
+
+/* Physical appearance catalog: natural-color thumbnails, live colored full-body preview. */
+.hairstyleCatalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.avatarStudio .hairstyleCatalog button{display:flex;flex-direction:column;align-items:center;gap:.32rem;background:#fff!important;color:#324b40!important;border:1px solid #c8d7ce;border-radius:9px;min-width:0;padding:.3rem;font-size:.73rem;font-weight:650;text-align:center;line-height:1.2}
+.hairstyleCatalog button svg{display:block;width:100%;height:auto;max-height:100px;border-radius:6px;overflow:hidden;background:#d0dbd0}
+.avatarStudio .hairstyleCatalog button[aria-pressed=true]{border:2px solid #247a50;background:#e7f5eb!important;box-shadow:0 0 0 1px #247a50}
