@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import MugCourt, { avatarImage, type Avatar, type Point } from "./MugCourt";
+import MugCourt, { type Avatar, type Point } from "./MugCourt";
+import {useAvatar} from "./AvatarStudio";
 import { defaultProfile,specials,catalog,type ArcadeProfile,type ArcadeTable,type ArcadeFlight,type Special } from "../../lib/arcade";
 import { simulatePracticeFlight } from "../../lib/beerpongPractice";
 import {STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
@@ -23,8 +24,6 @@ type Props = {
 };
 type Phase = "loading" | "aim" | "sending" | "flying" | "done" | "error";
 const origin: Point = [548, 238];
-const avatarStorageKey="polisport-beerpong-avatar-v1";
-const avatarEvent="polisport-beerpong-avatar-change";
 const soundStorageKey="polisport-beerpong-sound-v1";
 
 function shotMessage(result: Flight) {
@@ -36,15 +35,9 @@ function shotMessage(result: Flight) {
 
 export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow, profile=defaultProfile, official=false, activate }: Props) {
   const [table, setTable] = useState<Table | null>(null);
-  const [avatar,setAvatar]=useState<Avatar>("male");
+  const {selected:avatar,setSelected:selectAvatar,frames:appearanceFrames,busy:avatarBusy}=useAvatar();
   const [shotAvatar,setShotAvatar]=useState<Avatar>("male");
-  useEffect(()=>{
-    const read=()=>{try{const saved=localStorage.getItem(avatarStorageKey);if(saved==="male"||saved==="female")setAvatar(saved)}catch{}};
-    const sync=(e:Event)=>{if(e instanceof CustomEvent&&(e.detail==="male"||e.detail==="female"))setAvatar(e.detail);else read()};
-    read();window.addEventListener(avatarEvent,sync);window.addEventListener("storage",sync);
-    return ()=>{window.removeEventListener(avatarEvent,sync);window.removeEventListener("storage",sync)};
-  },[]);
-  function selectAvatar(value:Avatar){setAvatar(value);try{localStorage.setItem(avatarStorageKey,value)}catch{}window.dispatchEvent(new CustomEvent(avatarEvent,{detail:value}))}
+  const [shotAppearance,setShotAppearance]=useState<string[]|null>(null);
   const [sound,setSound]=useState(true);
   const soundOn=useRef(true);
   const audio=useRef<ReturnType<typeof createShotAudio>>(null);
@@ -122,10 +115,11 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   }, [phase]);
 
   async function launch() {
-    if (!table || locked.current || phase !== "aim" || performance.now() >= deadline.current) return;
+    if (!table || locked.current || avatarBusy || phase !== "aim" || performance.now() >= deadline.current) return;
     locked.current = true;
     unlockAudio();
     setShotAvatar(avatar);
+    setShotAppearance(appearanceFrames[avatar]);
     setPhase("sending");
     setMessage("");
     try {
@@ -210,10 +204,10 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     <h3>Țintește halba cu paleta</h3>
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
     <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
-    <fieldset className={arcadeStyles.avatarPicker}><legend>Alege avatarul</legend>{(["male","female"] as const).map(value=><button key={value} type="button" className={arcadeStyles.avatarChoice} aria-pressed={avatar===value} disabled={phase==="sending"||phase==="flying"} onClick={()=>selectAvatar(value)}><img src={avatarImage(value)} alt="" width="58" height="58"/><span>{value==="male"?"Băiat":"Fată"}</span>{avatar===value&&<span aria-hidden="true">✓</span>}</button>)}</fieldset>
+    <fieldset className={arcadeStyles.avatarPicker}><legend>Alege avatarul</legend>{(["male","female"] as const).map(value=><button key={value} type="button" className={arcadeStyles.avatarChoice} aria-pressed={avatar===value} disabled={phase==="sending"||phase==="flying"} onClick={()=>selectAvatar(value)}><img src={appearanceFrames[value][0]} alt="" width="58" height="58"/><span>{value==="male"?"Băiat":"Fată"}</span>{avatar===value&&<span aria-hidden="true">✓</span>}</button>)}<a href="#avatar-studio">Personalizează aspectul ↗</a></fieldset>
     <div className={styles.soundBar}><button type="button" className={styles.soundToggle} aria-pressed={sound} onClick={toggleSound}>{sound?"🔊 Sunet activ":"🔇 Sunet oprit"}</button></div>
     <div className={styles.court}>
-      <MugCourt avatar={phase==="sending"||phase==="flying"?shotAvatar:avatar} paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} strokeVariant={strokeVariant} mug={table?.cups[0]}
+      <MugCourt appearanceFrames={(phase==="sending"||phase==="flying"||phase==="done")&&shotAppearance?{...appearanceFrames,[shotAvatar]:shotAppearance}:appearanceFrames} avatar={phase==="sending"||phase==="flying"||phase==="done"?shotAvatar:avatar} paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} strokeVariant={strokeVariant} mug={table?.cups[0]}
         ball={ball} trail={showingShot?trail:[]} guide={guide}
         idle={phase==="aim"} reaction={reaction} reactionMs={reactionMs} effects={effects}
         moving={phase==="flying"&&strokeMs>=STROKE_CONTACT_MS&&strokeMs<endMs} landed={ballInMug||(phase==="loading"&&Boolean(flight?.score))}/>
@@ -226,7 +220,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
           </div>
         </div>
         <button className={styles.throwButton} type="button"
-          disabled={!ready && phase !== "error"}
+          disabled={(!ready || avatarBusy) && phase !== "error"}
           aria-label={phase === "error" ? "Reîncearcă pregătirea mingii" : "Lovește mingea"}
           onClick={phase === "error" ? () => { setMessage(""); setRound(r => r + 1); } : launch}>
           {phase === "error" ? "Reîncearcă" : "Lovește"}

@@ -1,10 +1,13 @@
 import { memo } from "react";
+import {avatarImage, type Avatar} from "../../lib/beerpongAvatar";
+export {avatarImage};
+export type {Avatar};
 import type {ActiveCue} from "../../lib/beerpongEffects";
 import styles from "./raffle.module.css";
 import {spriteStroke,STROKE_CONTACT_MS,STROKE_DURATION_MS} from "../../lib/beerpongStroke";
 
 export type Point = [number, number];
-export type Avatar = "male" | "female";
+
 
 type SceneProps = {
   avatar: Avatar;
@@ -24,6 +27,7 @@ type SceneProps = {
   reactionMs?: number;
   effects?: ActiveCue[];
   moving?: boolean;
+  appearanceFrames?: Record<Avatar,string[]>;
 };
 
 const Room = memo(function Room() {
@@ -45,9 +49,6 @@ const Room = memo(function Room() {
 });
 
 // Full-body cells share a fixed ground plane and preserve the original ball origin.
-export function avatarImage(avatar:Avatar,frame=0){
-  return `/tombola/full-${avatar}-${frame}.webp`;
-}
 const maleStrokeFrames=[
   {x:519,y:146.65}, {x:540.45,y:147.2}, {x:519.35,y:147.43},
   {x:533.85,y:147.75}, {x:531.65,y:146.1}, {x:548.7,y:147.2},
@@ -61,7 +62,7 @@ const femaleStrokeFrames=[
   {x:512.25,y:135.3}, {x:532.06,y:135.87}, {x:539.52,y:135.3},
 ];
 const spriteSize={male:281.6,female:293.888} as const;
-function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactionMs=0}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs">){
+function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactionMs=0,appearanceFrames}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs"|"appearanceFrames">){
   const ms=release*STROKE_DURATION_MS;
   const pose=spriteStroke(ms,strokeVariant);
   const reacting=Boolean(reaction)&&reactionMs<640;
@@ -73,7 +74,7 @@ function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactio
     <ellipse cx="695" cy="420" rx="91" ry="7" fill="#4a2d21" opacity=".19"/>
     <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
       <g className={reacting?(reaction==="success"?styles.avatarCheer:styles.avatarMiss):idle?styles.avatarIdle:undefined}>
-      {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"} :undefined}/>))}
+      {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={appearanceFrames?.[sex]?.[i]??avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"} :undefined}/>))}
       </g>
     </g>
   </g>;
@@ -112,7 +113,7 @@ function ImpactEffects({effects}:{effects:ActiveCue[]}){
  </g>;
 }
 
-export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed, idle, reaction, reactionMs, effects=[], moving }: SceneProps) {
+export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed, idle, reaction, reactionMs, effects=[], moving, appearanceFrames }: SceneProps) {
   return <svg viewBox="0 0 810 440" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-floor" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#967053"/><stop offset="1" stopColor="#c3976d"/></linearGradient>
@@ -134,7 +135,7 @@ export default function MugCourt({ avatar, hits, lean, release, strokeVariant, p
       <path d="M16 300h589" stroke="#e2bf8a" strokeWidth="2"/>
       <path d="M20 304q130 1.5 230 0t349 1m-574 3q144-1 238 .4t330-.6" fill="none" stroke="#54351e" strokeWidth=".8" opacity=".48"/>
     </g>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle} idle={idle} reaction={reaction} reactionMs={reactionMs}/>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle} idle={idle} reaction={reaction} reactionMs={reactionMs} appearanceFrames={appearanceFrames}/>
     {mug !== undefined && <BeerMug x={mug}/>}
     {wallImpactY !== undefined && <path d={`M18 ${wallImpactY-5}l6-4m-6 10 8 2m-7 2 4 5`} fill="none" stroke="#fff0bf" strokeWidth="1.6" strokeLinecap="round"/>}
     {guide && <polyline fill="none" stroke="#514332" opacity=".8" points={guide} strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}
