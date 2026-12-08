@@ -44,7 +44,7 @@ export default function EditionForm({ onPublish }: { onPublish: (id: string) => 
           images[n] = await prepareTemplate(file);
         }
       }
-      const { data, error } = await supabase.rpc("beerpong_create", { payload: {
+      const { data, error } = await supabase.rpc("beerpong_lab_create", { payload: {
         title: title.trim(), starts: new Date(starts).toISOString(), ends: new Date(ends).toISOString(),
         roles, categories, prize_count: plan.count, prizes: plan.numbers, images
       } });

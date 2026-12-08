@@ -1,3 +1,4 @@
+import PaddleOverlay from "./PaddleOverlay";
 import { memo } from "react";
 import {avatarImage, type Avatar} from "../../lib/beerpongAvatar";
 export {avatarImage};
@@ -62,7 +63,7 @@ const femaleStrokeFrames=[
   {x:512.25,y:135.3}, {x:532.06,y:135.87}, {x:539.52,y:135.3},
 ];
 const spriteSize={male:281.6,female:293.888} as const;
-function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactionMs=0,appearanceFrames}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs"|"appearanceFrames">){
+function Student({avatar,hits,lean,release,strokeVariant=0,paddle,idle,reaction,reactionMs=0,appearanceFrames}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs"|"appearanceFrames">){
   const ms=release*STROKE_DURATION_MS;
   const pose=spriteStroke(ms,strokeVariant);
   const reacting=Boolean(reaction)&&reactionMs<640;
@@ -75,6 +76,8 @@ function Student({avatar,hits,lean,release,strokeVariant=0,idle,reaction,reactio
     <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
       <g className={reacting?(reaction==="success"?styles.avatarCheer:styles.avatarMiss):idle?styles.avatarIdle:undefined}>
       {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={appearanceFrames?.[sex]?.[i]??avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"} :undefined}/>))}
+        <PaddleOverlay sex={avatar} wood={paddle} frame={frame} {...(avatar==="female"?femaleStrokeFrames:maleStrokeFrames)[frame]} size={spriteSize[avatar]}/>
+
       </g>
     </g>
   </g>;

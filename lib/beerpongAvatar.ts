@@ -1,3 +1,4 @@
+import { emptyGear, wornItems, type Gear } from "./beerpongGear";
 // Independent, cosmetic-only avatar customisation. No gameplay parameters change.
 export type Avatar="male"|"female";
 export const skinOptions=[
@@ -24,34 +25,44 @@ export const hairstyleOptions = {
     { id: "original", label: "Original" }, { id: "short", label: "Scurt clasic" },
     { id: "undercut", label: "Undercut" }, { id: "buzz", label: "Buzz cut" },
     { id: "messy", label: "Ondulat lejer" }, { id: "swept", label: "Pieptănat pe spate" },
+    { id: "shaved", label: "Ras complet" }, { id: "crop", label: "Breton drept" },
+    { id: "coils", label: "Bucle strânse" }, { id: "curtains", label: "Cărare pe mijloc" },
+    { id: "low-knot", label: "Coc la ceafă" }, { id: "cornrows", label: "Împletituri la scalp" },
   ],
   female: [
     { id: "original", label: "Coadă de cal" }, { id: "shorttail", label: "Coadă scurtă" },
     { id: "bun", label: "Coc sport" }, { id: "bob", label: "Bob scurt" },
     { id: "straight", label: "Drept până la umeri" }, { id: "wavy", label: "Ondulat până la umeri" },
+    { id: "pixie", label: "Pixie" }, { id: "bangs", label: "Bob cu breton" },
+    { id: "ringlets", label: "Bucle strânse" }, { id: "braid", label: "Coadă împletită" },
+    { id: "twin-buns", label: "Două cocuri" }, { id: "half-up", label: "Păr prins pe jumătate" },
   ],
 } as const;
 
-export const topOptions = [
-  { id: "original", label: "Ținuta inițială" },
-  { id: "vest-burgundy", label: "Vestă vișinie" },
-  { id: "vest-forest", label: "Vestă verde" },
+export const beardOptions = [
+  { id: "none", label: "Fără barbă" },
+  { id: "stubble", label: "Barbă de trei zile" },
+  { id: "short", label: "Barbă scurtă" },
+  { id: "full", label: "Barbă plină" },
+  { id: "goatee", label: "Cioc" },
 ] as const;
-export const shoeOptions = [
-  { id: "original", label: "Albi", color: "#e7e5dd", dye: [1, 1, 1] },
-  { id: "navy", label: "Bleumarin", color: "#394d69", dye: [.33, .43, .58] },
-  { id: "graphite", label: "Grafit", color: "#51565b", dye: [.39, .41, .43] },
+export const moustacheOptions = [
+  { id: "none", label: "Fără mustață" },
+  { id: "pencil", label: "Subțire" },
+  { id: "chevron", label: "Clasică" },
+  { id: "handlebar", label: "Răsucită" },
+  { id: "horseshoe", label: "Potcoavă" },
 ] as const;
 export type Hairstyle = typeof hairstyleOptions[Avatar][number]["id"];
 export type AvatarLook = {
   skin: Skin;
   hair: Hair;
   hairstyle: Hairstyle;
-  top: typeof topOptions[number]["id"];
-  shoes: typeof shoeOptions[number]["id"];
+  beard: typeof beardOptions[number]["id"];
+  moustache: typeof moustacheOptions[number]["id"];
 };
 export type AvatarSettings = { selected: Avatar; looks: Record<Avatar, AvatarLook> };
-export const defaultLook: AvatarLook = { skin: "original", hair: "original", hairstyle: "original", top: "original", shoes: "original" };
+export const defaultLook: AvatarLook = { skin: "original", hair: "original", hairstyle: "original", beard: "none", moustache: "none" };
 export const defaultAvatarSettings: AvatarSettings = {
   selected: "male", looks: { male: { ...defaultLook }, female: { ...defaultLook } },
 };
@@ -67,8 +78,8 @@ export function normalizeAvatarSettings(raw: unknown): AvatarSettings {
       skin: savedOption(skinOptions, saved?.skin, "original"),
       hair: savedOption(hairOptions, saved?.hair, "original"),
       hairstyle: savedOption<Hairstyle>(hairstyleOptions[sex], saved?.hairstyle, "original"),
-      top: savedOption(topOptions, saved?.top, "original"),
-      shoes: savedOption(shoeOptions, saved?.shoes, "original"),
+      beard: sex === "male" ? savedOption(beardOptions, saved?.beard, "none") : "none",
+      moustache: sex === "male" ? savedOption(moustacheOptions, saved?.moustache, "none") : "none",
     };
   }
   return { selected: settings.selected === "female" ? "female" : "male", looks: { male: readLook("male"), female: readLook("female") } };
@@ -78,20 +89,22 @@ export const originalFrames: Record<Avatar, string[]> = {
   male: Array.from({ length: 6 }, (_, i) => avatarImage("male", i)),
   female: Array.from({ length: 6 }, (_, i) => avatarImage("female", i)),
 };
-export function lookKey(look: AvatarLook) { return [look.skin, look.hair, look.hairstyle, look.top, look.shoes].join("/"); }
+export function lookKey(look: AvatarLook) { return [look.skin, look.hair, look.hairstyle, look.beard, look.moustache].join("/"); }
 export function isOriginal(look: AvatarLook) { return lookKey(look) === lookKey(defaultLook); }
 
 type Region = { x: number; y: number; w: number; h: number };
 const BODY: Region = { x: 0, y: 0, w: 512, h: 512 };
 const HEAD: Region = { x: 144, y: 0, w: 248, h: 168 };
-const VEST: Region = { x: 144, y: 60, w: 280, h: 228 };
-const SHOES: Region = { x: 0, y: 397, w: 512, h: 115 };
+const FACIAL_HAIR: Region = { x: 172, y: 44, w: 144, h: 98 };
 const faceX = { male: [206, 192, 204, 194, 170, 170], female: [204, 177, 165, 211, 185, 176] };
 export function faceRegion(sex: Avatar, frame = 0): Region {
   return { x: faceX[sex][frame], y: 0, w: sex === "male" ? 132 : 158, h: sex === "male" ? 116 : 140 };
 }
-export function topRegion(sex: Avatar): Region {
-  return sex === "male" ? { x: 210, y: 74, w: 227, h: 215 } : { x: 191, y: 77, w: 212, h: 195 };
+export type PortraitPart = "head" | "facial";
+export function portraitRegion(sex: Avatar, part: PortraitPart, frame = 0): Region {
+  if (part === "head" || sex !== "male") return faceRegion(sex, frame);
+  const mouthY = [53, 53, 45, 41, 41, 58];
+  return { x: faceX.male[frame] + 15, y: mouthY[frame], w: 80, h: 70 };
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -117,26 +130,26 @@ function context(region: Region) {
   if (!ctx) throw new Error("Editorul grafic nu este disponibil în acest browser.");
   return ctx;
 }
-function overlaps(a: Region, b: Region) {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-async function loadLayers(sex: Avatar, look: AvatarLook, crop: Region, animated = false) {
+async function loadLayers(sex: Avatar, look: AvatarLook, gear: Gear, wood: string, animated = false) {
   const catalog = (item: string) => loadImage(`/tombola/catalog/${sex}-${item}.webp`);
-  const customHead = look.hairstyle !== "original" && overlaps(crop, HEAD);
-  const [readyHeads, movingHead, vest, shoes, mask] = await Promise.all([
-    customHead ? catalog("hairstyles-ready") : null,
-    customHead && animated ? catalog(look.hairstyle) : null,
-    look.top !== "original" && overlaps(crop, VEST) ? catalog(look.top) : null,
-    look.shoes !== "original" && overlaps(crop, SHOES) ? catalog("shoes") : null,
-    look.skin !== "original" || look.hair !== "original" ? loadImage("/tombola/avatar-mask-atlas-v3.png") : null,
-  ]);
   const readyIndex = hairstyleOptions[sex].findIndex(option => option.id === look.hairstyle) - 1;
-  return { readyHeads, readyIndex, movingHead, vest, shoes, mask };
+  const beardIndex = sex === "male" ? beardOptions.findIndex(option => option.id === look.beard) - 1 : -1;
+  const moustacheIndex = sex === "male" ? moustacheOptions.findIndex(option => option.id === look.moustache) - 1 : -1;
+  const tinted = look.skin !== "original" || look.hair !== "original";
+  const hasFacialHair = beardIndex >= 0 || moustacheIndex >= 0;
+  const [readyHeads, movingHead, beards, moustaches, mask, apparel] = await Promise.all([
+    readyIndex >= 0 ? catalog("hairstyles-ready-v2") : null,
+    readyIndex >= 0 && animated ? catalog(look.hairstyle) : null,
+    beardIndex >= 0 ? catalog("beards") : null,
+    moustacheIndex >= 0 ? catalog("moustaches") : null,
+    tinted || ((hasFacialHair || gear.top) && readyIndex < 0) ? loadImage("/tombola/avatar-mask-atlas-v3.png") : null,
+    Promise.all(wornItems(gear, wood).map(async id => ({id, image: await loadImage(`/tombola/gear/${sex}-${id}.webp`)}))),
+  ]);
+  return { apparel, top: gear.top, readyHeads, readyIndex, movingHead, beards, beardIndex, moustaches, moustacheIndex, mask, tinted };
 }
 type Layers = Awaited<ReturnType<typeof loadLayers>>;
 
-// Three columns hold the six poses. The lower two rows of each head atlas carry
-// its skin (red) and hair (green) coverage, registered to the artwork above.
+// Tiles are arranged in three columns. The head atlases store skin and hair coverage below the artwork.
 function drawTile(ctx: CanvasRenderingContext2D, image: HTMLImageElement, box: Region, crop: Region, pose: number) {
   const { w, h } = box;
   ctx.drawImage(image, (pose % 3) * w, Math.floor(pose / 3) * h, w, h, box.x - crop.x, box.y - crop.y, w, h);
@@ -162,22 +175,27 @@ function tintBody(ctx: CanvasRenderingContext2D, coverage: Uint8ClampedArray, cr
   }
   ctx.putImageData(image, 0, 0);
 }
-function tintShoes(ctx: CanvasRenderingContext2D, crop: Region, mask: HTMLImageElement, frame: number, look: AvatarLook) {
-  const shoe = shoeOptions.find(option => option.id === look.shoes);
-  if (!shoe || shoe.id === "original") return;
-  const area = { ...SHOES, y: SHOES.y - crop.y, x: SHOES.x - crop.x };
-  const maskCtx = context(SHOES);
-  drawTile(maskCtx, mask, SHOES, SHOES, frame);
-  const weights = maskCtx.getImageData(0, 0, SHOES.w, SHOES.h).data;
-  const image = ctx.getImageData(area.x, area.y, area.w, area.h);
-  for (let p = 0; p < weights.length; p += 4) {
-    if (!weights[p]) continue;
-    const light = (image.data[p] + image.data[p + 1] + image.data[p + 2]) / 3;
-    for (let c = 0; c < 3; c++) {
-      image.data[p + c] += (light * shoe.dye[c] - image.data[p + c]) * weights[p] / 255;
-    }
+function drawFacialHair(ctx: CanvasRenderingContext2D, crop: Region, frame: number, layers: Layers, hair: Hair, mask: CanvasRenderingContext2D) {
+  const box = FACIAL_HAIR;
+  const overlay = context(box);
+  if (layers.beards) drawTile(overlay, layers.beards, box, box, layers.beardIndex * 6 + frame);
+  if (layers.moustaches) drawTile(overlay, layers.moustaches, box, box, layers.moustacheIndex * 6 + frame);
+  const x = box.x - crop.x;
+  const y = box.y - crop.y;
+  const coverage = mask.getImageData(x, y, box.w, box.h).data;
+  const image = overlay.getImageData(0, 0, box.w, box.h);
+  const pixels = image.data;
+  const tone = hairOptions.find(option => option.id === hair) ?? hairOptions[0];
+  for (let p = 0; p < pixels.length; p += 4) {
+    if (!pixels[p + 3]) continue;
+    // Keep sideburns and strands falling across the cheek in front of the beard.
+    pixels[p + 3] *= 1 - coverage[p + 1] / 255;
+    if (tone.id === "original") continue;
+    const luminance = .299 * pixels[p] + .587 * pixels[p + 1] + .114 * pixels[p + 2];
+    for (let c = 0; c < 3; c++) pixels[p + c] = luminance * tone.mult[c] + tone.add[c];
   }
-  ctx.putImageData(image, area.x, area.y);
+  overlay.putImageData(image, 0, 0);
+  ctx.drawImage(overlay.canvas, x, y);
 }
 
 function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLImageElement, layers: Layers, crop: Region) {
@@ -190,39 +208,46 @@ function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLI
     ctx.clearRect(HEAD.x - crop.x, HEAD.y - crop.y, HEAD.w, HEAD.h);
     drawTile(ctx, head, HEAD, crop, headIndex);
   }
-  let coverage: Uint8ClampedArray | undefined;
-  if (layers.mask || (head && layers.vest)) {
-    const maskCtx = context(crop);
+  let maskCtx: CanvasRenderingContext2D | undefined;
+  if (layers.tinted || layers.beards || layers.moustaches || layers.top) {
+    maskCtx = context(crop);
     if (layers.mask) drawTile(maskCtx, layers.mask, BODY, crop, (sex === "male" ? 0 : 6) + frame);
-    if (head) drawTile(maskCtx, head, HEAD, crop, 6 + headIndex);
-    coverage = maskCtx.getImageData(0, 0, crop.w, crop.h).data;
-    if (layers.mask) tintBody(ctx, coverage, crop, look);
-  }
-  if (layers.vest) {
-    if (head && coverage) {
-      // Loose hair falls in front of the garment, including when it crosses a shoulder.
-      const cloth = context(crop);
-      drawTile(cloth, layers.vest, VEST, crop, frame);
-      const image = cloth.getImageData(0, 0, crop.w, crop.h);
-      for (let p = 3; p < image.data.length; p += 4) image.data[p] *= 1 - coverage[p - 2] / 255;
-      cloth.putImageData(image, 0, 0);
-      ctx.drawImage(cloth.canvas, 0, 0);
-    } else {
-      drawTile(ctx, layers.vest, VEST, crop, frame);
+    if (head) {
+      // The first atlas holds all non-original styles at rest. Each motion atlas holds five stroke poses.
+      const maskOffset = frame === 0 ? Math.ceil((hairstyleOptions[sex].length - 1) / 3) * 3 : 6;
+      drawTile(maskCtx, head, HEAD, crop, maskOffset + headIndex);
     }
+    if (layers.tinted) tintBody(ctx, maskCtx.getImageData(0, 0, crop.w, crop.h).data, crop, look);
+    if (layers.beards || layers.moustaches) drawFacialHair(ctx, crop, frame, layers, look.hair, maskCtx);
   }
-  if (layers.shoes) tintShoes(ctx, crop, layers.shoes, frame, look);
+  for (const item of layers.apparel) {
+    if (item.id !== layers.top || !maskCtx) { drawTile(ctx,item.image,BODY,crop,frame); continue; }
+    const textile=context(crop);
+    drawTile(textile,item.image,BODY,crop,frame);
+    const art=textile.getImageData(0,0,crop.w,crop.h);
+    const hair=maskCtx.getImageData(0,0,crop.w,crop.h).data;
+    const skin=skinOptions.find(value=>value.id===look.skin)??skinOptions[0];
+    const px=art.data;
+    for(let i=0;i<px.length;i+=4){
+      if(!px[i+3])continue;
+      px[i+3]*=1-hair[i+1]/255;
+      if(skin.id!=="original" && px[i]>px[i+1]*1.14+7 && px[i+1]>px[i+2]*1.13+4)
+        for(let c=0;c<3;c++)px[i+c]=px[i+c]*skin.mult[c]+skin.add[c];
+    }
+    textile.putImageData(art,0,0);
+    ctx.drawImage(textile.canvas,0,0);
+  }
   return ctx.canvas;
 }
 
-export async function renderAvatarPreview(sex: Avatar, look: AvatarLook, part: "head" | "top", cancelled: () => boolean) {
-  const crop = part === "head" ? faceRegion(sex) : topRegion(sex);
-  const [source, layers] = await Promise.all([loadImage(avatarImage(sex)), loadLayers(sex, look, crop)]);
+export async function renderAvatarPreview(sex: Avatar, look: AvatarLook, part: PortraitPart, cancelled: () => boolean, gear: Gear = emptyGear, wood = "classic") {
+  const crop = portraitRegion(sex, part);
+  const [source, layers] = await Promise.all([loadImage(avatarImage(sex)), loadLayers(sex, look, gear, wood)]);
   return cancelled() ? null : composePose(sex, look, 0, source, layers, crop);
 }
-export async function renderAvatarFrames(sex: Avatar, look: AvatarLook, cancelled: () => boolean = () => false): Promise<string[] | null> {
-  if (isOriginal(look)) return originalFrames[sex];
-  const [sources, layers] = await Promise.all([Promise.all(originalFrames[sex].map(loadImage)), loadLayers(sex, look, BODY, true)]);
+export async function renderAvatarFrames(sex: Avatar, look: AvatarLook, cancelled: () => boolean = () => false, gear: Gear = emptyGear, wood = "classic"): Promise<string[] | null> {
+  if (isOriginal(look) && !wornItems(gear, wood).length) return originalFrames[sex];
+  const [sources, layers] = await Promise.all([Promise.all(originalFrames[sex].map(loadImage)), loadLayers(sex, look, gear, wood, true)]);
   const frames: string[] = [];
   for (let frame = 0; frame < sources.length; frame++) {
     if (cancelled()) return null;

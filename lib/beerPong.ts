@@ -20,17 +20,17 @@ export type EventView = {
 };
 
 export async function listEditions(): Promise<ListedEdition[]> {
-  const { data, error } = await supabase.rpc("beerpong_editions");
+  const { data, error } = await supabase.rpc("beerpong_lab_editions");
   if (error) throw new Error(error.message);
   return data;
 }
 export async function readEdition(id: string): Promise<EventView> {
-  const { data, error } = await supabase.rpc("beerpong_event", { p_id: id });
+  const { data, error } = await supabase.rpc("beerpong_lab_event", { p_id: id });
   if (error) throw new Error(error.message);
   return data;
 }
 export async function play<T>(action: string, payload: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc("beerpong_play", { action, payload });
+  const { data, error } = await supabase.rpc("beerpong_lab_play", { action, payload });
   if (error) throw new Error(error.message);
   return data;
 }

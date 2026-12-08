@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { byNextStart, categoryLabels, dateLabel, editionUrl, listEditions, type ListedEdition } from "../../lib/beerPong";
 import { supabase } from "../../lib/supabaseClient";
 import Competition from "./Competition";
+import Multiplayer from "./Multiplayer";
 import PracticeMode from "./PracticeMode";
 import ArcadeStudio from "./ArcadeStudio";
 import AvatarStudio,{AvatarProvider} from "./AvatarStudio";
@@ -96,7 +97,7 @@ function CompetitionHub() {
     refetch();
     router.push(editionUrl(id));
   }
-  return <AvatarProvider key={uid??"guest"} owner={uid}><main className={styles.page}>
+  return <AvatarProvider key={uid??"guest"} owner={uid} profile={profile}><main className={styles.page}>
     <header className={styles.hero}>
       <div className={styles.heroContent}>
         <div className={styles.topline}><Link href="/">← PoliSport-TT</Link>
@@ -111,7 +112,8 @@ function CompetitionHub() {
         <div className={styles.heroActions}>
           <a href="#demo" className={styles.heroPrimary}>Joacă demo gratuit <span aria-hidden="true">↘</span></a>
           <a href="#avatar-studio" className={styles.heroSecondary}>Avatar Studio</a>
-          <a href="#arcade" className={styles.heroSecondary}>Palete și puncte</a>
+          <a href="#arcade" className={styles.heroSecondary}>Magazin Arcade</a>
+          <a href="#multiplayer" className={styles.heroSecondary}>Dueluri și turnee</a>
           <a href="#editii" className={styles.heroSecondary}>Competiții și clasamente</a>
         </div>
       </div>
@@ -124,8 +126,8 @@ function CompetitionHub() {
       onClick={() => setEditing(!editing)}>{editing ? "Închide formularul" : "Creează competiție"}</button></div>}
     {editing && admin && <EditionForm onPublish={published}/>}
     {arcadeError&&<p role="alert">Profil Arcade: {arcadeError} <button type="button" onClick={()=>setArcadeReload(n=>n+1)}>Reîncearcă</button></p>}
-    {authReady&&<AvatarStudio/>}
-    {authReady&&profile?<><ArcadeStudio key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/><PracticeMode key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/></>:!arcadeError&&<p role="status">Se încarcă profilul Arcade…</p>}
+    {authReady&&<AvatarStudio profile={profile??defaultProfile} onProfile={updateProfile}/>}
+    {authReady&&profile?<><ArcadeStudio key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/><PracticeMode key={uid??"guest"} profile={profile} signedIn={!!uid} onProfile={updateProfile}/><Multiplayer key={"rooms-"+(uid??"guest")} signedIn={!!uid} profile={profile} onProfile={updateProfile}/></>:!arcadeError&&<p role="status">Se încarcă profilul Arcade…</p>}
     {error && <p role="alert">{error} <button type="button" onClick={refetch}>Reîncearcă</button></p>}
     {items === null && !error && <p role="status">Se încarcă edițiile…</p>}
     {items && <section id="editii" className={styles.editionSection}><h2>Competiții în desfășurare și programate</h2>

@@ -45,3 +45,40 @@
 .studioSections{display:flex;gap:.3rem;margin:0 0 .85rem;padding:.24rem;border-radius:10px;background:#e4ede7}
 .avatarStudio .studioSections button{flex:1;min-height:44px;background:transparent!important;color:#305343!important;border:1px solid transparent;border-radius:8px;font-size:.86rem;font-weight:650}
 .avatarStudio .studioSections button[aria-pressed=true]{background:#fff!important;border-color:#aec6b6;color:#184d35!important;box-shadow:0 1px 3px #183d2420}
+
+.initialOutfit {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  margin: 0;
+  padding: .65rem;
+  border: 1px solid #c8d7ce;
+  border-radius: 10px;
+  background: #fff;
+  color: #315d4b;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.initialOutfit img {
+  display: block;
+  width: min(37%, 128px);
+  height: auto;
+  border-radius: 7px;
+  background: #dce7dc;
+}
+.marketFilters{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
+.marketFilters button{min-height:40px;padding:.4rem .7rem;border:1px solid #a8c4b1;border-radius:8px;color:#234b37;background:white}
+.marketFilters button[aria-pressed=true]{color:white;background:#295f46}
+.marketPhoto{width:100%;height:96px;object-fit:contain;background:#e6eee6;border-radius:7px}
+.item h3{margin:0;font-size:1rem}
+.playerLayers{position:relative;display:block;width:100%;max-width:390px}
+.playerLayers>svg{position:absolute;inset:0;pointer-events:none}
+@media(max-width:620px){.playerLayers{max-width:300px}}
+.roomList{display:grid;gap:.45rem;padding:0;list-style:none}
+.roomList li{border:1px solid #d5e0d7;border-radius:8px;padding:.65rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.roomForm{display:flex;gap:.6rem;align-items:end;flex-wrap:wrap;margin:.8rem 0}
+.roomForm label{display:grid;gap:.3rem}
+.roomForm input,.roomForm select{max-width:100%;padding:.55rem;border:1px solid #adc4b4;border-radius:6px}
+.roomBoard{max-width:100%;overflow:auto}
+.roomBoard table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.roomBoard th,.roomBoard td{padding:.35rem .5rem;text-align:left;border-bottom:1px solid #d6e0d8}

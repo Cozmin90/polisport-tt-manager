@@ -17,6 +17,7 @@ type Props = {
   profile?: ArcadeProfile;
   official?: boolean;
   activate?: (special:Special) => Promise<Table>;
+  onRoundComplete?: () => void;
   endsAt?: string;
   serverNow?: string;
   serve: () => Promise<Table>;
@@ -33,7 +34,7 @@ function shotMessage(result: Flight) {
   return "Direct în halbă! +1 punct.";
 }
 
-export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow, profile=defaultProfile, official=false, activate }: Props) {
+export default function TargetGame({ serve, finish, initialScore, endsAt, serverNow, profile=defaultProfile, official=false, activate, onRoundComplete }: Props) {
   const [table, setTable] = useState<Table | null>(null);
   const {selected:avatar,setSelected:selectAvatar,frames:appearanceFrames,busy:avatarBusy}=useAvatar();
   const [shotAvatar,setShotAvatar]=useState<Avatar>("male");
@@ -88,6 +89,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     let active = true;
     setPhase("loading");
     const sent = performance.now();
+    let armTimer: number | undefined;
     prepare.current().then(data => {
       if (!active) return;
       const received = performance.now();
@@ -98,21 +100,23 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       setTable(data);
       setPower(p=>Math.min(p,data.maxPower??100));
       setHits(data.hits);
-      setPhase("aim");
-      locked.current = false;
+      armTimer=window.setTimeout(()=>{
+        if(active){setNow(performance.now());setPhase("aim");locked.current=false;}
+      }, Math.max(0,275-data.elapsed*1000));
     }).catch(error => {
       if (active) { setMessage(String(error)); setPhase("error"); }
     });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(armTimer); };
   }, [round]);
 
   useEffect(() => {
     if (phase !== "done") return;
     const timer = window.setTimeout(() => {
-      if (performance.now() < deadline.current) setRound(previous => previous + 1);
+      if (onRoundComplete) onRoundComplete();
+      else if (performance.now() < deadline.current) setRound(previous => previous + 1);
     }, 720);
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [phase,onRoundComplete]);
 
   async function launch() {
     if (!table || locked.current || avatarBusy || phase !== "aim" || performance.now() >= deadline.current) return;
@@ -138,7 +142,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
     if(!activate||!table||locked.current||phase!=="aim"||performance.now()>=deadline.current)return;
     locked.current=true;setActivating(true);setMessage("");
     const sent=performance.now();
-    try{const data=await activate(special);if(mounted.current){const received=performance.now();clock.current=(sent+received)/2-data.elapsed*1000;setNow(received);setTable(data);setMessage(specials[special].name+" activată pentru 3 lovituri.");}}
+    try{const data=await activate(special);if(mounted.current){const received=performance.now();clock.current=(sent+received)/2-data.elapsed*1000;setNow(received);setTable(data);setMessage(specials[special].name+" activată pentru 5 lovituri.");}}
     catch(e){if(mounted.current)setMessage(e instanceof Error?e.message:String(e));}
     finally{if(mounted.current)setActivating(false);locked.current=false;}
   }
@@ -179,17 +183,21 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const maxPower=table?.maxPower??100;
   const guideCount=table?.guideCount??11;
   const shotProfile={...profile,wood:table?.shotWood??profile.wood,rubber:table?.shotRubber??profile.rubber};
-  const amplitude = currentSpecial==="sober"?0:14 * hits / (hits + 5);
+  const paddleSway=shotProfile.wood==="control"?.70:shotProfile.wood==="speed"?.90:1;
+  const amplitude = paddleSway * (currentSpecial === "sober" ? 0 : currentSpecial === "precision" ? .2 : 1) * 14 * hits / (hits + 5);
   const sway = (now - clock.current) / 1000 * (2.2 + amplitude / 8);
   const lean = amplitude * Math.sin(sway);
   const actualAngle=Math.min(75,Math.max(15,Math.round(angle+lean)));
   const actualPower=Math.min(maxPower,Math.max(10,Math.round(power+.65*amplitude*Math.sin(sway*1.37))));
-  const radians=actualAngle*Math.PI/180;
-  const speed=180+3*actualPower;
   const ready=phase==="aim"&&!activating;
   const dizziness = Math.round(100 * amplitude / 14);
-  const preview=ready&&currentSpecial==="precision"&&table?.cups[0]!==undefined?simulatePracticeFlight(table.cups[0],actualAngle,actualPower).frames:undefined;
-  const guide=preview?preview.slice(0,Math.max(2,Math.ceil(preview.length*.9))).filter((_,i)=>i%2===0).map(p=>p.join(",")).join(" "):ready?Array.from({length:guideCount},(_,i)=>{const t=i*.027;return [origin[0]-speed*Math.cos(radians)*t,origin[1]-speed*Math.sin(radians)*t+290*t*t].join(",")}).join(" "):undefined;
+  const target = table?.cups[0];
+  const guide=useMemo(()=>{
+    if(!ready || target===undefined) return undefined;
+    const trajectory=simulatePracticeFlight(target,actualAngle,actualPower).frames;
+    const count=currentSpecial==="precision" ? Math.max(Math.ceil(guideCount*1.8),Math.ceil(trajectory.length*.8)) : guideCount;
+    return trajectory.slice(0,count).map(point=>point.join(",")).join(" ");
+  },[ready,target,actualAngle,actualPower,currentSpecial,guideCount]);
   const ball = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?origin:flight?.frames[frame] ?? origin;
   const trail = phase==="flying"&&strokeMs<STROKE_CONTACT_MS?[]:flight?.frames.slice(Math.max(0, frame - 22), frame + 1)??[];
   const showingShot=phase==="flying"||phase==="done";
@@ -228,7 +236,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
       </div>
     </div>
     <p role="status" className={styles.feedback}>{message}</p>
-    {activate&&<div className={arcadeStyles.specialBar}><strong>Speciale {official?"· concurs ("+(table?.used??0)+"/3 folosite)":"· test gratuit"}</strong><p>{official?"O activare consumă speciala. Fiecare tip este utilizabil o singură dată pe ediție.":"Testează specialele obținute fără să le consumi pentru concurs."}</p>{currentSpecial&&<div className={arcadeStyles.active}>{specials[currentSpecial].icon} {specials[currentSpecial].name} · {table?.remaining??0} lovituri rămase</div>}<div className={arcadeStyles.specialGrid}>{(Object.keys(specials) as Special[]).map(id=>{const used=official&&(table?.usedTypes??[]).includes(id);return <div key={id} className={arcadeStyles.special}><b>{specials[id].icon} {specials[id].name} · {profile.specials[id]}</b><p>{specials[id].description}</p><button type="button" disabled={!ready||!!currentSpecial||!profile.specials[id]||used||(official&&(table?.used??0)>=3)} onClick={()=>void activateSpecial(id)}>{used?"Folosită":profile.specials[id]?"Activează":"De obținut"}</button></div>})}</div></div>}
+    {official&&activate&&<div className={arcadeStyles.specialBar}><strong>Speciale · concurs ({table?.used??0}/3 folosite)</strong><p>Fiecare specială poate fi folosită o singură dată în acest concurs.</p>{currentSpecial&&<div className={arcadeStyles.active}>{specials[currentSpecial].icon} {specials[currentSpecial].name} · {table?.remaining??0} lovituri rămase</div>}<div className={arcadeStyles.specialGrid}>{(Object.keys(specials) as Special[]).map(id=>{const used=official&&(table?.usedTypes??[]).includes(id);return <div key={id} className={arcadeStyles.special}><b>{specials[id].icon} {specials[id].name} · {profile.specials[id]}</b><p>{specials[id].description}</p><button type="button" disabled={!ready||!!currentSpecial||!profile.specials[id]||used||(official&&(table?.used??0)>=3)} onClick={()=>void activateSpecial(id)}>{used?"Folosită":profile.specials[id]?"Activează":"De obținut"}</button></div>})}</div></div>}
     <div className={styles.dates}>
       <label>Unghi · {angle}°<input type="range" min="15" max="75" value={angle} disabled={!ready} onChange={e => setAngle(Number(e.target.value))}/></label>
       <label>Intensitate · {power}%<input type="range" min="10" max={maxPower} value={power} disabled={!ready} onChange={e => setPower(Number(e.target.value))}/></label>

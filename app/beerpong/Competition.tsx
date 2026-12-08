@@ -88,7 +88,7 @@ export default function Competition({ id, signedIn, onClose, profile, onProfile 
         {eligibility.eligible ? <button disabled={busy} onClick={() => join(false)}>Înscrie-mă în competiție</button> :
           <div className={styles.notice}>
             <strong>Poți juca în afara concursului</strong>
-            <p>{eligibility.reason} În demo ai scor personal, câștigi puncte Arcade și testezi specialele fără consum. Clasamentul și premiile sunt rezervate participanților oficiali.</p>
+            <p>{eligibility.reason} În demo ai scor personal, câștigi puncte Arcade pentru inventarul tău. Clasamentul și premiile sunt rezervate participanților oficiali.</p>
             {!demo && <button disabled={busy} onClick={() => join(true)}>Joacă demo</button>}
           </div>}
       </>}
@@ -99,7 +99,7 @@ export default function Competition({ id, signedIn, onClose, profile, onProfile 
           initialScore={demo ? (view.demo_points ?? 0) : (mine?.points ?? 0)}
           serve={async()=>{const result=await play<ArcadeTable>("cups",{id,demo});if(result.profile)onProfile(result.profile);return result}}
           finish={async(token,angle,power)=>{const result=await play<ArcadeFlight>("throw",{id,demo,token,angle,power});if(result.profile)onProfile(result.profile);return result}}
-          activate={async(special:Special)=>{const result=await play<ArcadeTable>("activate",{id,demo,special});if(result.profile)onProfile(result.profile);return result}}/>
+          activate={!official ? undefined : async(special:Special)=>{const result=await play<ArcadeTable>("activate",{id,demo,special});if(result.profile)onProfile(result.profile);return result}}/>
         {official && mine && <p>Locul tău în clasament este <strong>{mine.rank}</strong>.</p>}
       </>}
       {mine?.voucher && <div className={styles.winner}>
