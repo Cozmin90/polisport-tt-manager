@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MugCourt, { type Avatar, type Point } from "./MugCourt";
 import {useAvatar} from "./AvatarStudio";
@@ -183,7 +184,7 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   const maxPower=table?.maxPower??100;
   const guideCount=table?.guideCount??11;
   const shotProfile={...profile,wood:table?.shotWood??profile.wood,rubber:table?.shotRubber??profile.rubber};
-  const paddleSway=shotProfile.wood==="control"?.70:shotProfile.wood==="speed"?.90:1;
+  const paddleSway=shotProfile.wood === "control" ? .70 : 1;
   const amplitude = paddleSway * (currentSpecial === "sober" ? 0 : currentSpecial === "precision" ? .2 : 1) * 14 * hits / (hits + 5);
   const sway = (now - clock.current) / 1000 * (2.2 + amplitude / 8);
   const lean = amplitude * Math.sin(sway);
@@ -211,8 +212,8 @@ export default function TargetGame({ serve, finish, initialScore, endsAt, server
   return <div className={styles.game}>
     <h3>Țintește halba cu paleta</h3>
     <p>Reglează unghiul și intensitatea, urmărește ghidul și lovește mingea. Folosește masa și peretele pentru ricoșeu.</p>
-    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade">Schimbă paleta</a></div>
-    <fieldset className={arcadeStyles.avatarPicker}><legend>Alege avatarul</legend>{(["male","female"] as const).map(value=><button key={value} type="button" className={arcadeStyles.avatarChoice} aria-pressed={avatar===value} disabled={phase==="sending"||phase==="flying"} onClick={()=>selectAvatar(value)}><img src={appearanceFrames[value][0]} alt="" width="58" height="58"/><span>{value==="male"?"Băiat":"Fată"}</span>{avatar===value&&<span aria-hidden="true">✓</span>}</button>)}<a href="#avatar-studio">Personalizează aspectul ↗</a></fieldset>
+    <div className={arcadeStyles.gear}><span>🏓 {catalog.find(i=>i.id===shotProfile.wood)?.name??"Classic"}</span><span>Max. {maxPower}%</span><a href="#arcade-paleta">Schimbă paleta</a></div>
+    <fieldset className={arcadeStyles.avatarPicker}><legend>Alege avatarul</legend>{(["male","female"] as const).map(value=><button key={value} type="button" className={arcadeStyles.avatarChoice} aria-pressed={avatar===value} disabled={phase==="sending"||phase==="flying"} onClick={()=>selectAvatar(value)}><Image unoptimized src={appearanceFrames[value][0]} alt="" width="58" height="58"/><span>{value==="male"?"Băiat":"Fată"}</span>{avatar===value&&<span aria-hidden="true">✓</span>}</button>)}<a href="#avatar-studio">Personalizează aspectul ↗</a></fieldset>
     <div className={styles.soundBar}><button type="button" className={styles.soundToggle} aria-pressed={sound} onClick={toggleSound}>{sound?"🔊 Sunet activ":"🔇 Sunet oprit"}</button></div>
     <div className={styles.court}>
       <MugCourt appearanceFrames={(phase==="sending"||phase==="flying"||phase==="done")&&shotAppearance?{...appearanceFrames,[shotAvatar]:shotAppearance}:appearanceFrames} avatar={phase==="sending"||phase==="flying"||phase==="done"?shotAvatar:avatar} paddle={shotProfile.wood} hits={currentSpecial==="sober"?0:hits} lean={lean} release={release} strokeVariant={strokeVariant} mug={table?.cups[0]}

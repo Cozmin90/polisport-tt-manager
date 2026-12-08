@@ -136,16 +136,17 @@ async function loadLayers(sex: Avatar, look: AvatarLook, gear: Gear, wood: strin
   const beardIndex = sex === "male" ? beardOptions.findIndex(option => option.id === look.beard) - 1 : -1;
   const moustacheIndex = sex === "male" ? moustacheOptions.findIndex(option => option.id === look.moustache) - 1 : -1;
   const tinted = look.skin !== "original" || look.hair !== "original";
+  const hasClothingLayer = Boolean(gear.shirt || gear.top);
   const hasFacialHair = beardIndex >= 0 || moustacheIndex >= 0;
   const [readyHeads, movingHead, beards, moustaches, mask, apparel] = await Promise.all([
     readyIndex >= 0 ? catalog("hairstyles-ready-v2") : null,
     readyIndex >= 0 && animated ? catalog(look.hairstyle) : null,
     beardIndex >= 0 ? catalog("beards") : null,
     moustacheIndex >= 0 ? catalog("moustaches") : null,
-    tinted || ((hasFacialHair || gear.top) && readyIndex < 0) ? loadImage("/tombola/avatar-mask-atlas-v3.png") : null,
-    Promise.all(wornItems(gear, wood).map(async id => ({id, image: await loadImage(`/tombola/gear/${sex}-${id}.webp`)}))),
+    tinted || ((hasFacialHair || hasClothingLayer) && readyIndex < 0) ? loadImage("/tombola/avatar-mask-atlas-v3.png") : null,
+    Promise.all(wornItems(gear, wood).map(async id => ({isClothingLayer: id === gear.shirt || id === gear.top, image: await loadImage(`/tombola/gear/${sex}-${id}.webp`)}))),
   ]);
-  return { apparel, top: gear.top, readyHeads, readyIndex, movingHead, beards, beardIndex, moustaches, moustacheIndex, mask, tinted };
+  return { apparel, hasClothingLayer, readyHeads, readyIndex, movingHead, beards, beardIndex, moustaches, moustacheIndex, mask, tinted };
 }
 type Layers = Awaited<ReturnType<typeof loadLayers>>;
 
@@ -209,7 +210,7 @@ function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLI
     drawTile(ctx, head, HEAD, crop, headIndex);
   }
   let maskCtx: CanvasRenderingContext2D | undefined;
-  if (layers.tinted || layers.beards || layers.moustaches || layers.top) {
+  if (layers.tinted || layers.beards || layers.moustaches || layers.hasClothingLayer) {
     maskCtx = context(crop);
     if (layers.mask) drawTile(maskCtx, layers.mask, BODY, crop, (sex === "male" ? 0 : 6) + frame);
     if (head) {
@@ -221,7 +222,7 @@ function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLI
     if (layers.beards || layers.moustaches) drawFacialHair(ctx, crop, frame, layers, look.hair, maskCtx);
   }
   for (const item of layers.apparel) {
-    if (item.id !== layers.top || !maskCtx) { drawTile(ctx,item.image,BODY,crop,frame); continue; }
+    if (!item.isClothingLayer || !maskCtx) { drawTile(ctx,item.image,BODY,crop,frame); continue; }
     const textile=context(crop);
     drawTile(textile,item.image,BODY,crop,frame);
     const art=textile.getImageData(0,0,crop.w,crop.h);

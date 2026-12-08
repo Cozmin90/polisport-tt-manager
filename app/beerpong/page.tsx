@@ -105,7 +105,7 @@ function CompetitionHub() {
         </div>
         <span className={styles.heroKicker}>POLISPORT · COMPETIȚIE INTERACTIVĂ</span>
         <h1>Competiție <span>BeerPong</span></h1>
-        <p className={styles.heroSubtitle}>Țintește halba, lovește mingea cu paleta și câștigă puncte Arcade în demo. Deblochează palete și concurează pentru vouchere!</p>
+        <p className={styles.heroSubtitle}>Țintește halba, lovește mingea cu paleta și câștigă puncte Arcade în demo. Echipează-ți avatarul și concurează pentru vouchere!</p>
         <div className={styles.heroHighlights}>
           <span>◎ Țintește</span><span>🏓 Lovește</span><span>★ Câștigă puncte</span>
         </div>

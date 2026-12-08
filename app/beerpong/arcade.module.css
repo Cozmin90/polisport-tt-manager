@@ -82,3 +82,31 @@
 .roomBoard{max-width:100%;overflow:auto}
 .roomBoard table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .roomBoard th,.roomBoard td{padding:.35rem .5rem;text-align:left;border-bottom:1px solid #d6e0d8}
+
+.shopDepartments{display:flex;gap:.3rem;flex-wrap:wrap;margin:1rem 0 .7rem;padding:.28rem;background:#e6efe9;border:1px solid #d5e2d9;border-radius:12px;scroll-margin-top:1rem}
+.studio .shopDepartments button,.studio .clothingCategories button{min-height:44px;color:#294c3a;background:transparent;border:1px solid transparent;box-shadow:none}
+.studio .shopDepartments button{flex:1;padding:.55rem .6rem;border-radius:9px;font-weight:700}
+.studio .shopDepartments button[aria-pressed=true]{color:#fff;background:#225c42;border-color:#225c42}
+.studio .shopDepartments button:hover:enabled,.studio .clothingCategories button:hover:enabled{background:#d2e7d8;color:#18492d}
+.studio .shopDepartments button[aria-pressed=true]:hover:enabled{background:#1b5038;color:#fff}
+.clothingCategories{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .8rem}
+.studio .clothingCategories button{padding:.35rem .7rem;border-color:#cadbce;border-radius:20px;font-size:.84rem}
+.studio .clothingCategories button[aria-pressed=true]{background:#e2f1e6;border-color:#49805e;color:#204b31}
+.productGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:.65rem}
+.shopProduct{display:grid;grid-template-columns:minmax(88px,30%) 1fr;gap:.85rem;align-items:center;padding:.8rem;border:1px solid #ccded2;border-radius:12px;background:#fff;min-width:0}
+.shopImage{display:grid;place-items:center;width:100%;min-width:0;aspect-ratio:3/2;background:#e6eee6;border-radius:8px;overflow:hidden}
+.shopImage img{width:100%;height:auto;max-width:180px;display:block}
+.productInfo{min-width:0}
+.productInfo h3{margin:0 0 .25rem;color:#1c4230;font-size:1.04rem;line-height:1.2;font-weight:720}
+.productInfo p,.productInfo small{margin:0;color:#52675a;font-size:.82rem;line-height:1.35}
+.productAction,.paddleChoice{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.productAction{margin-top:.65rem;min-height:40px}
+.productAction strong{color:#76571a}
+.productAction span,.paddleChoice{color:#3a5b47;font-size:.85rem}
+.productAction button,.paddleChoice button{min-height:40px}
+.paddleChoice{margin-top:.65rem}
+.studio .specialTitle{margin:1.4rem 0 .4rem;font-size:1.05rem;font-weight:700}
+.paddleChoice strong{margin-left:.3rem}
+.studio .shopDepartments button:focus-visible,.studio .clothingCategories button:focus-visible{outline:2px solid #267249;outline-offset:2px}
+@media(min-width:650px){.shopProduct:only-child{grid-template-columns:minmax(160px,28%) minmax(0,1fr);padding:1rem}}
+@media(max-width:420px){.studio .shopDepartments button{padding:.45rem .3rem;font-size:.85rem}.shopProduct{gap:.65rem;padding:.6rem}}

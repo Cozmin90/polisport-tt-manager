@@ -9,9 +9,14 @@ begin
     or tombola_test.bp_reward(250,'{"freeze":0,"precision":1,"sober":1}') is distinct from 'freeze'
     then raise exception 'Regresie la acordarea specialelor';end if;
  if abs(tombola_test.bp_aim_amplitude(5,'control','precision')-.98)>0.00001
-    or abs(tombola_test.bp_aim_amplitude(5,'speed',null)-6.3)>0.00001
+    or abs(tombola_test.bp_aim_amplitude(5,'classic',null)-7)>0.00001
     or tombola_test.bp_aim_amplitude(50,'classic','sober')<>0
+    or tombola_test.bp_guide_count('classic')<>11 or tombola_test.bp_guide_count('control')<>36
     then raise exception 'Regresie la precizia paletei';end if;
+ if (select array_agg(id order by id) from tombola_test.bp_items where slot='wood' and for_sale) is distinct from array['control']
+    or (select count(*) from tombola_test.bp_items where for_sale and (id,slot,price) in
+        (('control','wood',8),('jersey','shirt',8),('warmup','top',15),('headband','head',5),('wristband','wrist',4)))<>5
+    then raise exception 'Regresie la categoriile magazinului';end if;
  if has_function_privilege('anon','public.beerpong_lab_rooms(text,jsonb)','execute')
     or has_table_privilege('authenticated','tombola_test.bp_profiles','update')
     then raise exception 'Progresul trebuie modificat doar prin joc';end if;
