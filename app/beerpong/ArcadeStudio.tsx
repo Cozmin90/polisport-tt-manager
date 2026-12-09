@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import FittingRoom, {type TrialOutfit} from "./FittingRoom";
 import Link from "next/link";
 import {useEffect, useRef, useState} from "react";
 import {arcade, specials, type ArcadeProfile, type Special} from "../../lib/arcade";
@@ -22,6 +22,14 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const pending = useRef(false);
+  const [fittingItem, setFittingItem] = useState<CatalogItem | null>(null);
+  const [trial, setTrial] = useState<TrialOutfit>({});
+  const [accessory, setAccessory] = useState("all");
+  function tryOn(item: CatalogItem) {
+    setTrial(current => ({...current, [item.kind]: item.id}));
+    setFittingItem(item);
+    setError(""); setMessage("");
+  }
 
   useEffect(() => {
     function showPaddle() {
@@ -61,7 +69,7 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
   const items = catalog.filter(item => {
     if (department === "paddle") return item.kind === "wood";
     if (department === "clothing") return item.kind === clothing;
-    return accessorySlots.some(slot => slot.id === item.kind);
+    return accessorySlots.some(slot => slot.id === item.kind) && (accessory === "all" || accessory === item.kind);
   });
   const stock = Object.values(profile.specials).reduce((n, count) => n + count, 0);
 
@@ -79,6 +87,10 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
       {clothingCategories.map(c => <button key={c.id} type="button" aria-pressed={clothing === c.id} aria-controls="shop-products"
         onClick={() => setClothing(c.id)}>{c.label}</button>)}
     </div>}
+    {department === "accessories" && <div className={styles.clothingCategories} role="group" aria-label="Tip de accesoriu">
+      {[{id:"all", label:"Toate"}, ...accessorySlots].map(slot => <button key={slot.id} type="button"
+        aria-pressed={accessory === slot.id} aria-controls="shop-products" onClick={() => setAccessory(slot.id)}>{slot.label}</button>)}
+    </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {message && <p role="status" className={styles.success}>{message}</p>}
     <div id="shop-products" className={styles.productGrid}>
@@ -86,10 +98,15 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
         const owned = profile.inventory.includes(item.id);
         const equipped = item.kind === "wood" ? profile.wood === item.id : profile.gear[item.kind] === item.id;
         const shortfall = item.price - profile.coins;
+        const photo = catalog.indexOf(item);
         return <article key={item.id} className={styles.shopProduct}>
-          <div className={styles.shopImage}><Image unoptimized src={`/tombola/gear/item-${item.id}.webp`} alt="" width={144} height={96}/></div>
+          <button type="button" className={styles.shopTryPhoto} onClick={() => tryOn(item)} aria-label={`Probează ${item.name}`}>
+            <svg aria-hidden="true" viewBox={`${photo%6*144} ${Math.floor(photo/6)*96} 144 96`}>
+              <image href="/tombola/fitting/catalog.webp" width="864" height="768"/>
+            </svg><span>Probează</span>
+          </button>
           <div className={styles.productInfo}>
-            <h3>{item.name}</h3><p>{item.description}</p>
+            <h3><button type="button" className={styles.shopTryName} onClick={() => tryOn(item)}>{item.name}</button></h3><p>{item.description}</p>
             <div className={styles.productAction}>
               {owned ? !equipped && <span>În inventar</span> : <strong>{item.price} ★</strong>}
               <button type="button" disabled={busy || !signedIn || equipped || (!owned && shortfall > 0)}
@@ -104,6 +121,9 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
       <span>Paleta echipată <strong>{profile.wood === "control" ? "Control" : "Classic"}</strong></span>
       {signedIn && profile.wood === "control" && <button type="button" disabled={busy} onClick={() => void choose("equip", initialPaddle)}>Revino la paleta inițială</button>}
     </div>}
+    {fittingItem && <FittingRoom item={fittingItem} trial={trial} profile={profile} signedIn={signedIn} busy={busy}
+      onTry={tryOn} onClose={() => setFittingItem(null)} onChoose={choose} feedback={error || message}
+      onReset={() => setTrial({[fittingItem.kind]: fittingItem.id})}/>}
     <h3 className={styles.specialTitle}>Speciale pentru concurs</h3>
     <p>{stock === 3 ? "Ai toate cele trei speciale." : `Următoarea specială se câștigă peste ${50 - profile.earned % 50} puncte de demo.`} Ai câștigat în total {profile.earned} puncte.</p>
     <div className={styles.specialGrid}>{(Object.keys(specials) as Special[]).map(id => <div key={id} className={styles.special}>
