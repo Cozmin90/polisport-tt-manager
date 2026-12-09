@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabaseClient";
 import PrivacySettings from "../../components/PrivacySettings";
+import AccountPhone from "../../components/AccountPhone";
 
 type PlayerRow = {
     id: string;
@@ -601,6 +602,7 @@ export default function AccountPage() {
                             <div style={{ display: "grid", gap: 10 }}>
                                 <Row label="Nume" value={name} />
                                 <Row label="Email (Auth)" value={authEmail ?? "—"} />
+                                <Row label="Telefon" value={<AccountPhone key={authUid} userId={authUid}/>} />
                                 <Row label="ID unic" value={playerIdForRegs ?? "—"} />
                                 <Row label="Admin" value={player.is_admin ? "DA" : "NU"} />
                                 <Row label="MP Actual" value={player.mp ?? 0} />

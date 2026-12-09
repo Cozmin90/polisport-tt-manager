@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { normalizeContactPhone } from "./AccountPhone";
 
 const UPB_FACULTIES = [
   "1. Facultatea de Inginerie Electrică",
@@ -61,6 +62,7 @@ export default function AdminPlayerEditor({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [originalPhone, setOriginalPhone] = useState("");
   const [mp, setMp] = useState("2");
   const [mpMax, setMpMax] = useState("2");
   const [hasAmatur, setHasAmatur] = useState(false);
@@ -82,7 +84,11 @@ export default function AdminPlayerEditor({
         const p = data?.player ?? {};
         setFullName(String(p.full_name ?? p.display_name ?? ""));
         setEmail(String(p.email ?? ""));
-        setPhone(String(p.phone ?? ""));
+        const {data:contact,error:contactError}=await supabase.rpc("player_contact",{p_action:"view",p_player:playerId});
+        if(contactError)throw new Error(contactError.message);
+        if(cancelled)return;
+        const contactPhone=typeof contact?.phone==="string"?contact.phone:"";
+        setPhone(contactPhone);setOriginalPhone(contactPhone);
         setMp(String(p.mp ?? 2));
         setMpMax(String(p.mp_max ?? p.mp ?? 2));
         setHasAmatur(!!p.has_amatur_account);
@@ -117,6 +123,9 @@ export default function AdminPlayerEditor({
       return alert("MP Amatur trebuie să fie o valoare numerică pozitivă.");
     }
 
+    const phoneChanged=phone.trim()!==originalPhone.trim();
+    const normalized=normalizeContactPhone(phone);
+    if(phoneChanged&&phone.trim()&&!normalized)return alert("Introdu un număr de telefon valid.");
     setSaving(true);
     try {
       await invoke({
@@ -124,7 +133,7 @@ export default function AdminPlayerEditor({
         player_id: playerId,
         full_name: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        phone: phoneChanged?(normalized??""):originalPhone,
         mp: mpValue,
         mp_max: mpMaxValue,
         has_amatur_account: hasAmatur,
@@ -135,6 +144,10 @@ export default function AdminPlayerEditor({
         upb_faculty: upbFaculty || null,
         upb_partner_name: upbPartnerName || null,
       });
+      if(phoneChanged){
+        const {error:contactError}=await supabase.rpc("player_contact",{p_action:"save",p_player:playerId,p_phone:normalized??""});
+        if(contactError)throw new Error("Profilul a fost salvat, dar telefonul nu a putut fi actualizat: "+contactError.message);
+      }
       alert("Profilul jucătorului a fost actualizat.");
       if (onSaved) await onSaved();
       onClose();
