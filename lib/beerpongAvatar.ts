@@ -178,7 +178,7 @@ async function loadLayers(sex: Avatar, look: AvatarLook, gear: Gear, wood: strin
     beardIndex >= 0 ? part("beards") : null, moustacheIndex >= 0 ? part("moustaches") : null,
     tinted || ((beardIndex >= 0 || moustacheIndex >= 0 || changeTop) && readyIndex < 0) ? loadImage("/tombola/avatar-mask-atlas-v3.png") : null,
     changeTop || changeBottom || changeFeet ? fitting("fit-body") : null,
-    changeBottom || ownedSlot("socks") ? fitting("leg-skin") : null,
+    changeBottom || changeFeet || ownedSlot("socks") ? fitting("leg-skin") : null,
     Promise.all(parts.map(async piece => ({ ...piece, image: await fitting(piece.id) }))),
     wood === "control" ? loadImage(`/tombola/gear/${sex}-control.webp`) : null,
   ]);
@@ -285,7 +285,8 @@ function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLI
     const area = fittingRegions[piece.slot];
     const isTop = piece.slot === "shirt" || piece.slot === "top";
     const isTail = piece.id === "hat-tail";
-    if (!isTop && !isTail && piece.slot !== "bottom" && piece.slot !== "socks") {
+    const underCuffs = piece.slot === "feet" && legChannel === 0;
+    if (!isTop && !isTail && !underCuffs && piece.slot !== "bottom" && piece.slot !== "socks") {
       drawTile(ctx, piece.image, area, crop, tile);
       continue;
     }
@@ -298,6 +299,11 @@ function composePose(sex: Avatar, look: AvatarLook, frame: number, source: HTMLI
       if (!px[p + 3]) continue;
       const exposedLeg = (legs?.[p + legChannel] ?? 0) / 255;
       if (piece.slot === "socks") px[p + 3] *= exposedLeg;
+      if (underCuffs && original) {
+        const trousers = (bottomCoverage?.[p + 3] ?? original[p + 1]) / 255;
+        const aboveShoe = 1 - original[p + 2] / 255;
+        px[p + 3] *= 1 - trousers * aboveShoe * (1 - exposedLeg);
+      }
       if (isTop) {
         px[p + 3] *= 1 - (hair?.[p + 1] ?? 0) / 255;
         if (material && bottomCoverage) px[p + 3] *= 1 - material[p + 1] / 255 * bottomCoverage[p + 3] / 255;
