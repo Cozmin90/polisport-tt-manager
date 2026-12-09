@@ -21,14 +21,14 @@ begin
  if public.is_admin() then raise exception 'Player admin mismatch'; end if;
  blocked:=false;begin perform public.training_portal('issue',jsonb_build_object('serial','FORBIDDEN'));exception when insufficient_privilege then blocked:=true;end;
  if not blocked then raise exception 'Nonadmin issue permitted'; end if;
- x:=public.training_portal('request',jsonb_build_object('slot',s));b1:=(x->>'id')::uuid;
+ x:=public.training_portal('request',jsonb_build_object('slot',s,'phone','0712345678'));b1:=(x->>'id')::uuid;
  perform set_config('request.jwt.claim.sub',p2::text,true);
- x:=public.training_portal('request',jsonb_build_object('slot',s,'code',c));b2:=(x->>'id')::uuid;
+ x:=public.training_portal('request',jsonb_build_object('slot',s,'code',c,'phone','0712345679'));b2:=(x->>'id')::uuid;
  if (select owner from training.vouchers where id=v)<>p2 then raise exception 'Claim failed';end if;
  x:=public.training_portal('view','{}');
  if exists(select 1 from jsonb_array_elements(x->'bookings') y where (y->>'id')::uuid=b1) then raise exception 'Private booking leaked';end if;
  if x->'issued'<>'[]'::jsonb then raise exception 'Codes leaked';end if;
- blocked:=false;begin perform public.training_portal('request',jsonb_build_object('slot',s2,'voucher',v));exception when raise_exception then blocked:=true;end;
+ blocked:=false;begin perform public.training_portal('request',jsonb_build_object('slot',s2,'voucher',v,'phone','0712345679'));exception when raise_exception then blocked:=true;end;
  if not blocked then raise exception 'Duplicate voucher accepted';end if;
  perform set_config('request.jwt.claim.sub',p1::text,true);
  blocked:=false;begin perform public.training_portal('claim',jsonb_build_object('code',c));exception when raise_exception then blocked:=true;end;
@@ -42,7 +42,7 @@ begin
  perform public.training_portal('cancel',jsonb_build_object('booking',b2));
  x:=public.training_portal('view','{}');
  if not exists(select 1 from jsonb_array_elements(x->'vouchers') y where y->>'id'=v::text and y->>'state'='AVAILABLE') then raise exception 'Voucher not released';end if;
- x:=public.training_portal('request',jsonb_build_object('slot',s2,'voucher',v));b2:=(x->>'id')::uuid;
+ x:=public.training_portal('request',jsonb_build_object('slot',s2,'voucher',v,'phone','0712345679'));b2:=(x->>'id')::uuid;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform public.training_portal('manage',jsonb_build_object('booking',b2,'status','CONFIRMED'));
  update training.slots set starts=now()-interval '2 hours',ends=now()-interval '1 hour' where id=s2;
