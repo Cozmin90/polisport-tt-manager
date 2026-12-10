@@ -1,6 +1,8 @@
 "use client";
 
 import {useEffect, useMemo, useRef, useState} from "react";
+import GearColors from "./GearColors";
+import {type Dye, type ItemColors} from "../../lib/beerpongDye";
 import {useAvatar} from "./AvatarStudio";
 import {renderAvatarPreview, type Avatar} from "../../lib/beerpongAvatar";
 import {catalog, clothesSlots, gearById, type CatalogItem, type Gear} from "../../lib/beerpongGear";
@@ -11,7 +13,7 @@ export type TrialOutfit = Gear & {wood?: string};
 type Props = {
   item: CatalogItem; trial: TrialOutfit; profile: ArcadeProfile; signedIn: boolean; busy: boolean;
   onTry: (item: CatalogItem) => void; onClose: () => void; onReset: () => void;
-  onChoose: (action: "buy" | "equip", item: CatalogItem) => void; feedback: string;
+  onChoose: (action: "buy" | "equip", item: CatalogItem, color?: Dye) => void; feedback: string;
 };
 
 function detailArea(kind: CatalogItem["kind"], sex: Avatar) {
@@ -29,7 +31,7 @@ export default function FittingRoom({item, trial, profile, signedIn, busy, onTry
   const avatar = useAvatar();
   const [sex, setSex] = useState(avatar.selected);
   const [compare, setCompare] = useState(false);
-  const [showWithTrousers, setShowWithTrousers] = useState(false);
+  const [trialColors, setTrialColors] = useState<ItemColors>({});
   const [showWithJacket, setShowWithJacket] = useState(false);
   const [rendered, setRendered] = useState({key: "", error: false});
   const dialog = useRef<HTMLDialogElement>(null), body = useRef<HTMLCanvasElement>(null), detail = useRef<HTMLCanvasElement>(null);
@@ -39,18 +41,21 @@ export default function FittingRoom({item, trial, profile, signedIn, busy, onTry
   const coveredSocks = item.kind === "socks" && gearById.get(current.bottom ?? "")?.fit !== "short";
   const coveredShirt = item.kind === "shirt" && gearById.get(current.top ?? "")?.fit === "closed-top";
   const gearKey = JSON.stringify(compare ? profile.gear : {...current,
-    ...(coveredSocks && !showWithTrousers ? {bottom: "match-shorts"} : {}),
     ...(coveredShirt && !showWithJacket ? {top: undefined} : {})});
   const gear = useMemo<Gear>(() => JSON.parse(gearKey), [gearKey]);
   const wood = compare ? profile.wood : trialWood ?? profile.wood;
-  const key = JSON.stringify([sex,look,gearKey,wood,item.id]);
+  const storedColor = profile.itemColors?.[item.id] ?? "original";
+  const chosenColor = trialColors[item.id] ?? storedColor;
+  const colorKey = JSON.stringify(compare ? profile.itemColors ?? {} : {...profile.itemColors, ...trialColors});
+  const colors = useMemo<ItemColors>(() => JSON.parse(colorKey), [colorKey]);
+  const key = JSON.stringify([sex,look,gearKey,wood,colorKey,item.id]);
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
   }, []);
   useEffect(() => {
     let cancelled = false;
-    void renderAvatarPreview(sex, look, "body", () => cancelled, gear, wood).then(image => {
+    void renderAvatarPreview(sex, look, "body", () => cancelled, gear, wood, colors).then(image => {
       if (cancelled || !image) return;
       const full = body.current?.getContext("2d"), zoom = detail.current?.getContext("2d");
       if (!full || !zoom) throw new Error();
@@ -60,13 +65,13 @@ export default function FittingRoom({item, trial, profile, signedIn, busy, onTry
       setRendered({key, error: false});
     }).catch(() => { if (!cancelled) setRendered({key, error: true}); });
     return () => { cancelled = true; };
-  }, [sex, look, gear, wood, item.kind, key]);
+  }, [sex, look, gear, wood, colors, item.kind, key]);
   const owned = profile.inventory.includes(item.id);
   const equipped = item.kind === "wood" ? profile.wood === item.id : profile.gear[item.kind] === item.id;
   const sameSlot = catalog.filter(option => option.kind === item.kind);
   const index = sameSlot.findIndex(option => option.id === item.id);
   function tryItem(option: CatalogItem) {
-    setCompare(false); setShowWithTrousers(false); setShowWithJacket(false); onTry(option);
+    setCompare(false); setShowWithJacket(false); onTry(option);
   }
   const shortfall = item.price-profile.coins;
   return <dialog ref={dialog} className={styles.fittingDialog} aria-labelledby="fitting-title" onClose={onClose}
@@ -102,21 +107,22 @@ export default function FittingRoom({item, trial, profile, signedIn, busy, onTry
           <button type="button" onClick={() => tryItem(sameSlot[(index-1+sameSlot.length)%sameSlot.length])}>‹ Anterior</button>
           <button type="button" onClick={() => tryItem(sameSlot[(index+1)%sameSlot.length])}>Următor ›</button>
         </div>}
-        {coveredSocks && !compare && <div className={styles.sockTry}>
-          <p>{showWithTrousers ? "Pantalonii acoperă șosetele până la tiv." : "În probă porți șort ca să vezi șosetele în întregime."}</p>
-          <button type="button" onClick={() => setShowWithTrousers(!showWithTrousers)}>{showWithTrousers ? "Vezi șosetele cu șort" : "Vezi cu pantalonii ținutei"}</button></div>}
+        <GearColors value={compare ? storedColor : chosenColor} choose={color => {
+          setCompare(false); setTrialColors(current => ({...current, [item.id]: color}));
+        }}/>
+        {coveredSocks && !compare && <p>Șosetele se văd până la tiv. Pentru a le vedea în întregime, poți proba un șort din categoria Pantaloni.</p>}
         {coveredShirt && !compare && <div className={styles.sockTry}>
           <p>{showWithJacket ? "Bluza acoperă tricoul." : "Ai dat jos bluza în cabină ca să vezi tricoul."}</p>
           <button type="button" onClick={() => setShowWithJacket(!showWithJacket)}>{showWithJacket ? "Vezi doar tricoul" : "Vezi și cu bluza"}</button></div>}
         <div className={styles.fittingBuy}>
           <strong>{owned ? "În inventar" : item.price+" ★"}</strong>
-          <button type="button" disabled={busy || !signedIn || equipped || (!owned && shortfall > 0) || rendered.key !== key || rendered.error}
-            onClick={() => onChoose(owned ? "equip" : "buy", item)}>{equipped ? "Echipat" : owned ? "Echipează" : "Cumpără"}</button>
+          <button type="button" disabled={busy || !signedIn || (equipped && storedColor === chosenColor) || compare || (!owned && shortfall > 0) || rendered.key !== key || rendered.error}
+            onClick={() => onChoose(owned ? "equip" : "buy", item, chosenColor)}>{equipped ? storedColor === chosenColor ? "Echipat" : "Aplică culoarea" : owned ? "Echipează" : "Cumpără"}</button>
         </div>
         {!signedIn ? <p>Poți proba gratuit toate modelele. Cumpărăturile se salvează în cont.</p> :
           !owned && shortfall > 0 ? <p>Îți mai trebuie {shortfall} {shortfall === 1 ? "punct" : "puncte"}.</p> : null}
         {feedback && <p role="status">{feedback}</p>}
-        {Object.keys(trial).length > 1 && <button type="button" className={styles.fittingReset} onClick={() => {onReset();setShowWithTrousers(false);setShowWithJacket(false);setCompare(false);}}>Scoate celelalte articole de probă</button>}
+        {Object.keys(trial).length > 1 && <button type="button" className={styles.fittingReset} onClick={() => {onReset();setTrialColors({[item.id]:chosenColor});setShowWithJacket(false);setCompare(false);}}>Scoate celelalte articole de probă</button>}
       </div>
     </div>
   </dialog>;

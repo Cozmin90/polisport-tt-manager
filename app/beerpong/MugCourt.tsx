@@ -1,3 +1,4 @@
+import type {Dye} from "../../lib/beerpongDye";
 import PaddleOverlay from "./PaddleOverlay";
 import { memo } from "react";
 import {avatarImage, type Avatar} from "../../lib/beerpongAvatar";
@@ -17,6 +18,7 @@ type SceneProps = {
   release: number;
   strokeVariant?: number;
   paddle?: string;
+  paddleColor?: Dye;
   mug?: number;
   ball: Point;
   trail: Point[];
@@ -63,7 +65,7 @@ const femaleStrokeFrames=[
   {x:512.25,y:135.3}, {x:532.06,y:135.87}, {x:539.52,y:135.3},
 ];
 const spriteSize={male:281.6,female:293.888} as const;
-function Student({avatar,hits,lean,release,strokeVariant=0,paddle,idle,reaction,reactionMs=0,appearanceFrames}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"strokeVariant"|"idle"|"reaction"|"reactionMs"|"appearanceFrames">){
+function Student({avatar,hits,lean,release,strokeVariant=0,paddle,paddleColor,idle,reaction,reactionMs=0,appearanceFrames}:Pick<SceneProps,"avatar"|"hits"|"lean"|"release"|"paddle"|"paddleColor"|"strokeVariant"|"idle"|"reaction"|"reactionMs"|"appearanceFrames">){
   const ms=release*STROKE_DURATION_MS;
   const pose=spriteStroke(ms,strokeVariant);
   const reacting=Boolean(reaction)&&reactionMs<640;
@@ -76,7 +78,7 @@ function Student({avatar,hits,lean,release,strokeVariant=0,paddle,idle,reaction,
     <g transform={`translate(${shiftX} ${shiftY}) rotate(${sway+tilt} 695 420)`}>
       <g className={reacting?(reaction==="success"?styles.avatarCheer:styles.avatarMiss):idle?styles.avatarIdle:undefined}>
       {(["male","female"] as const).flatMap(sex=>(sex==="female"?femaleStrokeFrames:maleStrokeFrames).map((f,i)=><image key={sex+i} href={appearanceFrames?.[sex]?.[i]??avatarImage(sex,i)} x={f.x} y={f.y} width={spriteSize[sex]} height={spriteSize[sex]} preserveAspectRatio="none" opacity={avatar===sex&&frame===i?1:0} style={hits>5?{filter:"saturate(.77) sepia(.13) hue-rotate(12deg)"} :undefined}/>))}
-        <PaddleOverlay sex={avatar} wood={paddle} frame={frame} {...(avatar==="female"?femaleStrokeFrames:maleStrokeFrames)[frame]} size={spriteSize[avatar]}/>
+        <PaddleOverlay sex={avatar} wood={paddle} color={paddleColor} frame={frame} {...(avatar==="female"?femaleStrokeFrames:maleStrokeFrames)[frame]} size={spriteSize[avatar]}/>
 
       </g>
     </g>
@@ -116,7 +118,7 @@ function ImpactEffects({effects}:{effects:ActiveCue[]}){
  </g>;
 }
 
-export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, mug, ball, trail, guide, wallImpactY, landed, idle, reaction, reactionMs, effects=[], moving, appearanceFrames }: SceneProps) {
+export default function MugCourt({ avatar, hits, lean, release, strokeVariant, paddle, paddleColor, mug, ball, trail, guide, wallImpactY, landed, idle, reaction, reactionMs, effects=[], moving, appearanceFrames }: SceneProps) {
   return <svg viewBox="0 0 810 440" role="img" aria-label={`Joc văzut din lateral. În stânga este peretele de ricoșeu. Pe peretele din spate sunt un tablou cu Rectoratul și o bibliotecă. Personajul are ${hits > 5 ? "fața înverzită" : "tenul natural"}.`}>
     <defs>
       <linearGradient id="mug-floor" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#967053"/><stop offset="1" stopColor="#c3976d"/></linearGradient>
@@ -138,7 +140,7 @@ export default function MugCourt({ avatar, hits, lean, release, strokeVariant, p
       <path d="M16 300h589" stroke="#e2bf8a" strokeWidth="2"/>
       <path d="M20 304q130 1.5 230 0t349 1m-574 3q144-1 238 .4t330-.6" fill="none" stroke="#54351e" strokeWidth=".8" opacity=".48"/>
     </g>
-    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle} idle={idle} reaction={reaction} reactionMs={reactionMs} appearanceFrames={appearanceFrames}/>
+    <Student avatar={avatar} hits={hits} lean={lean} release={release} strokeVariant={strokeVariant} paddle={paddle} paddleColor={paddleColor} idle={idle} reaction={reaction} reactionMs={reactionMs} appearanceFrames={appearanceFrames}/>
     {mug !== undefined && <BeerMug x={mug}/>}
     {wallImpactY !== undefined && <path d={`M18 ${wallImpactY-5}l6-4m-6 10 8 2m-7 2 4 5`} fill="none" stroke="#fff0bf" strokeWidth="1.6" strokeLinecap="round"/>}
     {guide && <polyline fill="none" stroke="#514332" opacity=".8" points={guide} strokeWidth="1.8" strokeDasharray="3 5" strokeLinecap="round"/>}

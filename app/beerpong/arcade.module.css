@@ -141,3 +141,10 @@
 .fittingBuy strong{color:#785718}.fittingBuy{margin-top:.25rem;gap:.7rem}
 .sockTry{padding:.5rem .65rem;background:#eef5ef;border-radius:8px}.sockTry p{margin-bottom:.35rem}
 @media(max-width:620px){.fittingLayout{grid-template-columns:1fr;gap:.5rem}.fittingStage{height:clamp(175px,34dvh,310px);aspect-ratio:auto}.fittingStage>canvas{height:100%;width:auto;max-width:100%;object-fit:contain;min-height:0}.fittingDetail{width:25%;max-width:108px}.fittingControls{gap:.43rem}.fittingHeader{margin-bottom:.4rem}.fittingDialog{width:calc(100% - 14px);padding:12px;max-height:calc(100dvh - 14px)}}
+.gearColors{border:0;margin:0;padding:0;min-width:0}
+.gearColors legend{font-weight:650;font-size:.83rem;margin-bottom:.3rem}
+.gearColors div{display:flex;flex-wrap:wrap;gap:.32rem}
+.studio .fittingDialog .gearColors button,.avatarStudio .gearColors button{display:inline-flex;align-items:center;gap:.3rem;min-height:36px;padding:.3rem .48rem;font-size:.79rem;border-radius:8px;border:1px solid #c2d1c6;background:white;color:#214534}
+.studio .fittingDialog .gearColors button:hover:enabled,.avatarStudio .gearColors button:hover:enabled{background:#e8f2ea;color:#214534}
+.studio .fittingDialog .gearColors button[aria-pressed=true],.avatarStudio .gearColors button[aria-pressed=true]{border-color:#366e50;box-shadow:inset 0 0 0 1px #366e50;background:#e8f2ea;color:#173c29}
+.gearColors i{display:inline-block;width:15px;height:15px;border:1px solid #0003;border-radius:50%;background:conic-gradient(#356f9e 0 25%,#d1ab66 25% 50%,#48926a 50% 75%,#9f5572 75%)}

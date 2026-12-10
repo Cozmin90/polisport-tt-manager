@@ -1,4 +1,5 @@
 "use client";
+import type {Dye} from "../../lib/beerpongDye";
 import FittingRoom, {type TrialOutfit} from "./FittingRoom";
 import Link from "next/link";
 import {useEffect, useRef, useState} from "react";
@@ -25,8 +26,8 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
   const [fittingItem, setFittingItem] = useState<CatalogItem | null>(null);
   const [trial, setTrial] = useState<TrialOutfit>({});
   const [accessory, setAccessory] = useState("all");
-  function tryOn(item: CatalogItem) {
-    setTrial(current => ({...current, [item.kind]: item.id}));
+  function tryOn(item: CatalogItem, combine = false) {
+    setTrial(current => ({...(combine ? current : {}), [item.kind]: item.id}));
     setFittingItem(item);
     setError(""); setMessage("");
   }
@@ -49,14 +50,14 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
     }
   }
 
-  async function choose(action: "buy" | "equip", item: CatalogItem | typeof initialPaddle) {
+  async function choose(action: "buy" | "equip", item: CatalogItem | typeof initialPaddle, color?: Dye) {
     if (pending.current || !signedIn) return;
     pending.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      onProfile(await arcade<ArcadeProfile>(action, {item: item.id, kind: item.kind}));
+      onProfile(await arcade<ArcadeProfile>(action, {item: item.id, kind: item.kind, ...(color ? {color} : {})}));
       setMessage(action === "buy" ? `${item.name} a intrat în inventar.` : `${item.name} se folosește la următoarea minge.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -102,7 +103,7 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
         return <article key={item.id} className={styles.shopProduct}>
           <button type="button" className={styles.shopTryPhoto} onClick={() => tryOn(item)} aria-label={`Probează ${item.name}`}>
             <svg aria-hidden="true" viewBox={`${photo%6*144} ${Math.floor(photo/6)*96} 144 96`}>
-              <image href="/tombola/fitting/catalog.webp" width="864" height="768"/>
+              <image href="/tombola/fitting/catalog.webp" width="864" height={Math.ceil(catalog.length/6)*96}/>
             </svg><span>Probează</span>
           </button>
           <div className={styles.productInfo}>
@@ -122,7 +123,7 @@ export default function ArcadeStudio({profile, signedIn, onProfile}: Props) {
       {signedIn && profile.wood === "control" && <button type="button" disabled={busy} onClick={() => void choose("equip", initialPaddle)}>Revino la paleta inițială</button>}
     </div>}
     {fittingItem && <FittingRoom item={fittingItem} trial={trial} profile={profile} signedIn={signedIn} busy={busy}
-      onTry={tryOn} onClose={() => setFittingItem(null)} onChoose={choose} feedback={error || message}
+      onTry={item => tryOn(item, true)} onClose={() => setFittingItem(null)} onChoose={choose} feedback={error || message}
       onReset={() => setTrial({[fittingItem.kind]: fittingItem.id})}/>}
     <h3 className={styles.specialTitle}>Speciale pentru concurs</h3>
     <p>{stock === 3 ? "Ai toate cele trei speciale." : `Următoarea specială se câștigă peste ${50 - profile.earned % 50} puncte de demo.`} Ai câștigat în total {profile.earned} puncte.</p>

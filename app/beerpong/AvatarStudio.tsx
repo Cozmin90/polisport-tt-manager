@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import GearColors from "./GearColors";
+import {type Dye, type ItemColors} from "../../lib/beerpongDye";
 import PaddleOverlay from "./PaddleOverlay";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,20 +17,20 @@ import styles from "./arcade.module.css";
 
 type Rendered = { key: string; frames: string[]; error?: string };
 
-function useRendered(sex: Avatar, look: AvatarLook, gear: Gear) {
+function useRendered(sex: Avatar, look: AvatarLook, gear: Gear, colors: ItemColors) {
   const [result, setResult] = useState<Rendered>({ key: lookKey(defaultLook), frames: originalFrames[sex] });
-  const key = lookKey(look) + "/" + JSON.stringify(gear);
+  const key = lookKey(look) + "/" + JSON.stringify([gear,colors]);
   const original = isOriginal(look) && !Object.keys(gear).length;
   useEffect(() => {
     if (original) return;
     let stopped = false;
-    void renderAvatarFrames(sex, look, () => stopped, gear).then(frames => {
+    void renderAvatarFrames(sex, look, () => stopped, gear, "classic", colors).then(frames => {
       if (!stopped && frames) setResult({ key, frames });
     }).catch(error => {
       if (!stopped) setResult({ key, frames: originalFrames[sex], error: error instanceof Error ? error.message : String(error) });
     });
     return () => { stopped = true; };
-  }, [sex, key, look, original, gear]);
+  }, [sex, key, look, original, gear, colors]);
   return {
     frames: original ? originalFrames[sex] : result.frames,
     busy: !original && result.key !== key,
@@ -39,7 +41,7 @@ function useRendered(sex: Avatar, look: AvatarLook, gear: Gear) {
 type AvatarContextValue = {
   selected: Avatar; looks: AvatarSettings["looks"]; frames: Record<Avatar, string[]>;
   setSelected: (avatar: Avatar) => void; setLook: (avatar: Avatar, patch: Partial<AvatarLook>) => void;
-  busy: boolean; error?: string; storageError: boolean; owner: string | null; gear: Gear; saving: boolean;
+  busy: boolean; error?: string; storageError: boolean; owner: string | null; gear: Gear; colors: ItemColors; saving: boolean;
 };
 const AvatarContext = createContext<AvatarContextValue | null>(null);
 export function useAvatar() {
@@ -50,6 +52,8 @@ export function useAvatar() {
 export function AvatarProvider({ owner, profile, children }: { owner: string | null; profile: ArcadeProfile | null; children: ReactNode }) {
   const serializedGear=JSON.stringify(profile?.gear??emptyGear);
   const gear=useMemo<Gear>(()=>JSON.parse(serializedGear),[serializedGear]);
+  const serializedColors = JSON.stringify(profile?.itemColors ?? {});
+  const colors = useMemo<ItemColors>(() => JSON.parse(serializedColors), [serializedColors]);
   const hydrated=useRef(false);
   const edited=useRef(false);
   const pending=useRef<Promise<void>>(Promise.resolve());
@@ -128,12 +132,12 @@ export function AvatarProvider({ owner, profile, children }: { owner: string | n
       setStorageError(false);
     } catch { setStorageError(true); }
   }
-  const male = useRendered("male", settings.looks.male, gear);
-  const female = useRendered("female", settings.looks.female, gear);
+  const male = useRendered("male", settings.looks.male, gear, colors);
+  const female = useRendered("female", settings.looks.female, gear, colors);
   const active = settings.selected === "male" ? male : female;
   const frames = useMemo(() => ({ male: male.frames, female: female.frames }), [male.frames, female.frames]);
   const value: AvatarContextValue = {
-    owner, gear, saving, selected: settings.selected, looks: settings.looks, frames, busy: active.busy, error: active.error, storageError,
+    owner, gear, colors, saving, selected: settings.selected, looks: settings.looks, frames, busy: active.busy, error: active.error, storageError,
     setSelected: selected => save(current => current.selected === selected ? current : { ...current, selected }),
     setLook: (avatar, patch) => save(current => ({
       ...current, looks: { ...current.looks, [avatar]: { ...current.looks[avatar], ...patch } },
@@ -143,7 +147,7 @@ export function AvatarProvider({ owner, profile, children }: { owner: string | n
 }
 
 function LookThumbnail({ sex, look, part }: { sex: Avatar; look: AvatarLook; part: PortraitPart }) {
-  const {gear}=useAvatar();
+  const {gear,colors}=useAvatar();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { skin, hair, hairstyle, beard, moustache } = look;
   const region = portraitRegion(sex, part);
@@ -152,7 +156,7 @@ function LookThumbnail({ sex, look, part }: { sex: Avatar; look: AvatarLook; par
   useEffect(() => {
     let stopped = false;
     const target = canvas.current;
-    void renderAvatarPreview(sex, { skin, hair, hairstyle, beard, moustache }, part, () => stopped, gear).then(image => {
+    void renderAvatarPreview(sex, { skin, hair, hairstyle, beard, moustache }, part, () => stopped, gear, "classic", colors).then(image => {
       if (!target || !image || stopped) return;
       const ctx = target.getContext("2d");
       if (!ctx) throw new Error();
@@ -161,7 +165,7 @@ function LookThumbnail({ sex, look, part }: { sex: Avatar; look: AvatarLook; par
       setFailedKey("");
     }).catch(() => { if (!stopped) setFailedKey(key); });
     return () => { stopped = true; };
-  }, [sex, part, skin, hair, hairstyle, beard, moustache, key, gear]);
+  }, [sex, part, skin, hair, hairstyle, beard, moustache, key, gear, colors]);
   return <><canvas ref={canvas} width={region.w} height={region.h} aria-hidden="true" hidden={failedKey === key} />
     {failedKey === key && <small>Imagine indisponibilă</small>}</>;
 }
@@ -191,9 +195,9 @@ function ColorChoices<Id extends string>({ title, options, value, choose }: {
 
 function Wardrobe({profile,onProfile,src}:{profile:ArcadeProfile;onProfile:(p:ArcadeProfile)=>void;src:string}){
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function equip(kind:string,item:string){
+  async function equip(kind:string,item:string,color?:Dye){
     setBusy(true);setError("");
-    try{onProfile(await arcade<ArcadeProfile>("equip",{kind,item}));}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+    try{onProfile(await arcade<ArcadeProfile>("equip",{kind,item,...(color ? {color} : {})}));}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
   }
   return <><figure className={styles.initialOutfit}><Image unoptimized src={src} alt="" width="128" height="128" />
     <figcaption>{Object.keys(profile.gear).length?"Ținuta echipată":"Ținuta inițială"}</figcaption></figure>
@@ -203,7 +207,9 @@ function Wardrobe({profile,onProfile,src}:{profile:ArcadeProfile;onProfile:(p:Ar
       return <fieldset key={slot.id}><legend>{slot.label}</legend><div className={styles.marketFilters}>
         <button type="button" disabled={busy} aria-pressed={!profile.gear[slot.id]} onClick={()=>void equip(slot.id,"original")}>Inițial</button>
         {owned.map(i=><button type="button" disabled={busy} key={i.id} aria-pressed={profile.gear[slot.id]===i.id} onClick={()=>void equip(slot.id,i.id)}>{i.name}</button>)}
-      </div></fieldset>;
+      </div>{profile.gear[slot.id] && <GearColors label={`Culoare · ${owned.find(i => i.id === profile.gear[slot.id])?.name ?? slot.label}`}
+        value={profile.itemColors?.[profile.gear[slot.id]!] ?? "original"} disabled={busy}
+        choose={color => void equip(slot.id,profile.gear[slot.id]!,color)}/>}</fieldset>;
     })}
     {error&&<p role="alert">{error}</p>}
     <a href="#arcade">Magazin Arcade</a></>;
@@ -237,7 +243,7 @@ export default function AvatarStudio({profile=defaultProfile,onProfile}:{profile
     </div>
     <div className={styles.avatarEditorGrid}>
       <div className={styles.avatarPreview}>
-        <div className={styles.avatarModel} aria-busy={busy}><span className={styles.playerLayers}><Image unoptimized src={frames[selected][currentFrame]} width="512" height="512" alt={selected === "male" ? "Previzualizare avatar masculin" : "Previzualizare avatar feminin"} /><PaddleOverlay sex={selected} wood={profile.wood} frame={currentFrame}/></span></div>
+        <div className={styles.avatarModel} aria-busy={busy}><span className={styles.playerLayers}><Image unoptimized src={frames[selected][currentFrame]} width="512" height="512" alt={selected === "male" ? "Previzualizare avatar masculin" : "Previzualizare avatar feminin"} /><PaddleOverlay sex={selected} wood={profile.wood} color={profile.itemColors?.control} frame={currentFrame}/></span></div>
         <div className={styles.avatarClose}><svg viewBox={`${portrait.x} ${portrait.y} ${portrait.w} ${portrait.h}`} role="img" aria-label="Detaliu față și păr">
           <image href={frames[selected][currentFrame]} width="512" height="512" />
         </svg><span>Detaliu față</span></div>

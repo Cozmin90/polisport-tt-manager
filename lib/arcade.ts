@@ -1,10 +1,11 @@
 import {supabase} from "./supabaseClient";
 import {type AvatarSettings} from "./beerpongAvatar";
+import type {ItemColors} from "./beerpongDye";
 import {emptyGear,type Gear} from "./beerpongGear";
 export {catalog} from "./beerpongGear";
 export type Special="freeze"|"sober"|"precision";
-export type ArcadeProfile={coins:number;earned:number;inventory:string[];gear:Gear;appearance?:Partial<AvatarSettings>;wood:string;rubber:string;specials:Record<Special,number>;active_special:Special|null;remaining:number;hits:number};
-export const defaultProfile:ArcadeProfile={coins:0,earned:0,inventory:[],gear:emptyGear,wood:"classic",rubber:"standard",specials:{freeze:0,sober:0,precision:0},active_special:null,remaining:0,hits:0};
+export type ArcadeProfile={coins:number;earned:number;inventory:string[];gear:Gear;itemColors?:ItemColors;appearance?:Partial<AvatarSettings>;wood:string;rubber:string;specials:Record<Special,number>;active_special:Special|null;remaining:number;hits:number};
+export const defaultProfile:ArcadeProfile={coins:0,earned:0,inventory:[],gear:emptyGear,itemColors:{},wood:"classic",rubber:"standard",specials:{freeze:0,sober:0,precision:0},active_special:null,remaining:0,hits:0};
 export const specials:Record<Special,{name:string;icon:string;description:string}>={
  freeze:{name:"Țintă fixă",icon:"❄",description:"Halba rămâne în același loc pentru 5 lovituri."},
  precision:{name:"Precizie",icon:"◎",description:"Reduce cu 80% abaterea de la țintă și prelungește ghidul pentru 5 lovituri."},

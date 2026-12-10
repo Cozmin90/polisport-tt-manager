@@ -80,6 +80,10 @@ export const catalog: CatalogItem[] = [
   { id: "round-glasses", kind: "eyes", name: "Ochelari rotunzi", price: 7, description: "Lentile albastre și rame rotunde." },
   { id: "aviators", kind: "eyes", name: "Ochelari aviator", price: 8, description: "Lentile ambră cu punte metalică." },
   { id: "square-glasses", kind: "eyes", name: "Ochelari dreptunghiulari", price: 7, description: "Rame late, de culoarea prunei." },
+  { id: "optic-rectangle", kind: "eyes", name: "Rame de vedere dreptunghiulare", price: 7, description: "Ramă din acetat, cu lentile clare și colțuri ușor rotunjite." },
+  { id: "optic-round", kind: "eyes", name: "Rame de vedere rotunde", price: 7, description: "Ramă metalică subțire, cu punte arcuită și lentile clare." },
+  { id: "optic-cat", kind: "eyes", name: "Rame de vedere ochi de pisică", price: 8, description: "Ramă din acetat cu colțuri ridicate și lentile transparente." },
+  { id: "optic-hex", kind: "eyes", name: "Rame de vedere hexagonale", price: 8, description: "Ramă metalică cu șase laturi și lentile transparente." },
 ];
 
 export const gearById = new Map(catalog.map(item => [item.id, item]));

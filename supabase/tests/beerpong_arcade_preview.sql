@@ -18,9 +18,13 @@ begin
         (('control','wood',8),('jersey','shirt',8),('warmup','top',15),('headband','head',5),('wristband','wrist',4)))<>5
     then raise exception 'Regresie la categoriile magazinului';end if;
  if exists (select from (values ('feet',6),('socks',6),('bottom',6),('shirt',6),('top',6),
-                                ('wrist',4),('head',7),('eyes',4)) required(slot,minimum)
+                                ('wrist',4),('head',7),('eyes',8)) required(slot,minimum)
             where (select count(*) from tombola_test.bp_items i where i.slot=required.slot and i.for_sale)<required.minimum)
     then raise exception 'Lipsesc modele din catalogul de probă';end if;
+ if (select count(*) from tombola_test.bp_items where for_sale and slot='eyes'
+      and id=any(array['optic-rectangle','optic-round','optic-cat','optic-hex'])) <> 4
+    or not (tombola_test.bp_snapshot(null::tombola_test.bp_profiles) ? 'itemColors')
+    then raise exception 'Lipsesc ramele de vedere sau preferințele de culoare'; end if;
  if has_function_privilege('anon','public.beerpong_lab_rooms(text,jsonb)','execute')
     or has_table_privilege('authenticated','tombola_test.bp_profiles','update')
     then raise exception 'Progresul trebuie modificat doar prin joc';end if;
