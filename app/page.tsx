@@ -31,7 +31,7 @@ type Tournament = {
     donation_min?: string | null;
     donation?: string | null;
 
-    // Campionatul UPB
+    // Campionatul UPB+UMFCD
     is_upb_championship?: boolean | null;
     championship_season?: string | null;
     championship_stage?: number | null;
@@ -157,10 +157,10 @@ function getUpbEligibility(params: {
             return { eligible: false, reason: "Jucătorii invitați pot fi înscriși la turnee doar de administratori. Contactează organizatorul." };
         }
         if (!["student", "employee", "alumni", "partner"].includes(role)) {
-            return { eligible: false, reason: "Completează afilierea în Contul meu. Înscrierea proprie este disponibilă doar pentru studenți, angajați, alumni și parteneri UPB." };
+            return { eligible: false, reason: "Completează afilierea în Contul meu. Înscrierea proprie este disponibilă doar pentru studenți și angajați UPB/UMFCD, alumni și parteneri eligibili." };
         }
         if (role === "partner" ? !params.upbPartnerName?.trim() :
-            !["BUC", "PIT"].includes(params.upbCenter ?? "") || !upbFaculty?.trim()) {
+            !["BUC", "PIT", "UMFCD"].includes(params.upbCenter ?? "") || !upbFaculty?.trim()) {
             return { eligible: false, reason: "Completează afilierea în Contul meu: centrul universitar și facultatea sau denumirea partenerului UPB." };
         }
     }
@@ -170,7 +170,7 @@ function getUpbEligibility(params: {
     }
 
     if (!userId) {
-        return { eligible: false, reason: "Autentifică-te pentru a verifica eligibilitatea la Campionatul UPB." };
+        return { eligible: false, reason: "Autentifică-te pentru a verifica eligibilitatea la Campionatul UPB+UMFCD." };
     }
 
     const faculty = (upbFaculty ?? "").trim();
@@ -179,11 +179,11 @@ function getUpbEligibility(params: {
     if (!upbRole || !upbRole.toString().trim()) {
         return {
             eligible: false,
-            reason: "Pentru etapele Campionatului UPB trebuie să ai completat rolul UPB în profil.",
+            reason: "Pentru etapele Campionatului UPB trebuie să ai completat statutul universitar în profil.",
         };
     }
 
-    if (!faculty) {
+    if (!["BUC", "PIT", "UMFCD"].includes(params.upbCenter ?? "") || !faculty || (params.upbCenter === "UMFCD" && faculty !== "UMFCD")) {
         return {
             eligible: false,
             reason: "Pentru etapele Campionatului UPB trebuie să ai completată facultatea în profil.",
@@ -193,7 +193,7 @@ function getUpbEligibility(params: {
     if (roleNorm !== "student" && roleNorm !== "employee") {
         return {
             eligible: false,
-            reason: "La Campionatul UPB se pot înscrie doar studenți și angajați ai UPB.",
+            reason: "La Campionatul UPB+UMFCD se pot înscrie doar studenți și angajați UPB sau UMFCD.",
         };
     }
 
@@ -616,7 +616,7 @@ export default function HomePage() {
                                     Jucători
                                 </Link>
                                 <Link href="/championship/upb" className="ps-btn ps-btn-outline text-sm transition-all hover:-translate-y-[1px] hover:shadow-md hover:bg-black/5">
-                                    Campionat UPB
+                                    Campionat UPB+UMFCD
                                 </Link>
                                 <Link href="/training" className="ps-btn ps-btn-outline text-sm">Antrenamente</Link>
                             </nav>
@@ -710,7 +710,7 @@ export default function HomePage() {
                                             <b style={{ color: "var(--ps-text)" }}>{hasAmatur ? "Da" : "Nu"}</b>
                                         </div>
                                         <div className="mt-1 text-xs" style={{ color: "var(--ps-muted)" }}>
-                                            Rol UPB: <b style={{ color: "var(--ps-text)" }}>{userUpbRole?.trim() || "—"}</b>
+                                            Statut: <b style={{ color: "var(--ps-text)" }}>{userUpbRole?.trim() || "—"}</b>
                                         </div>
                                         <div className="mt-1 text-xs" style={{ color: "var(--ps-muted)" }}>
                                             Facultate: <b style={{ color: "var(--ps-text)" }}>{userUpbFaculty?.trim() || "—"}</b>
@@ -890,7 +890,7 @@ export default function HomePage() {
                                                                         className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-extrabold"
                                                                         style={{ borderColor: "var(--ps-primary)", color: "var(--ps-primary)", background: "rgba(0,128,0,0.06)" }}
                                                                     >
-                                                                        Campionatul UPB
+                                                                        Campionatul UPB+UMFCD
                                                                     </span>
                                                                     {t.championship_season ? (
                                                                         <span
