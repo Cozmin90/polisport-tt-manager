@@ -68,6 +68,7 @@ function stripFacultyPrefix(value: string | null | undefined) {
 
 function getAffiliationShortFromPlayer(player: any): string {
     if (!player?.upb_role) return "";
+    if (player.upb_center === "UMFCD") return "UMFCD";
 
     if (player.upb_role === "guest") return "Invitat UPB";
 
