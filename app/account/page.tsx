@@ -229,7 +229,8 @@ const UPB_FACULTY_OPTIONS = [
     { value: "22. Rectorat / Administrativ", label: "22. Rectorat / Administrativ" },
 ] as const;
 
-function prettyUpbRole(role: string | null | undefined) {
+function prettyUpbRole(role: string | null | undefined, center?: string | null) {
+    if (center === "UMFCD") return role === "employee" ? "Profesor / Angajat UMFCD" : role === "student" ? "Student UMFCD" : role === "alumni" ? "Alumni UMFCD" : "UMFCD";
     const r = String(role ?? "").trim().toLowerCase();
     if (r === "employee") return "Profesor / Angajat UPB";
     if (r === "student") return "Student UPB";
@@ -770,11 +771,11 @@ export default function AccountPage() {
                                 <Row label="Categoria jucătorului" value={playerCat} />
 
                                 <div style={{ marginTop: 20 }}>
-                                    <div style={{ fontWeight: 900, marginBottom: 8 }}>Statut și afiliere UPB</div>
+                                    <div style={{ fontWeight: 900, marginBottom: 8 }}>Statut și afiliere universitară</div>
 
                                     {!editAff ? (
                                         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                                            <b>{prettyUpbRole(player?.upb_role)}</b>
+                                            <b>{prettyUpbRole(player?.upb_role, player?.upb_center)}</b>
                                             <button
                                                 onClick={() => {
                                                     setEditAff(true);
@@ -810,9 +811,9 @@ export default function AccountPage() {
                                                 }}
                                             >
                                                 <option value="">Selectează...</option>
-                                                <option value="employee">Profesor / Angajat UPB</option>
-                                                <option value="student">Student UPB</option>
-                                                <option value="alumni">Alumni UPB</option>
+                                                <option value="employee">Profesor / Angajat</option>
+                                                <option value="student">Student</option>
+                                                <option value="alumni">Alumni</option>
                                                 <option value="partner">Partener UPB</option>
                                                 <option value="guest">Invitat UPB</option>
                                             </select>
@@ -821,7 +822,7 @@ export default function AccountPage() {
                                                 <>
                                                     <select
                                                         value={affCenter}
-                                                        onChange={(e) => setAffCenter(e.target.value)}
+                                                        onChange={(e) => { const center = e.target.value; setAffCenter(center); setAffFaculty(center === "UMFCD" ? "UMFCD" : ""); }}
                                                         style={{
                                                             padding: "8px 10px",
                                                             borderRadius: 8,
@@ -833,10 +834,12 @@ export default function AccountPage() {
                                                         <option value="">Centru universitar</option>
                                                         <option value="BUC">UPB București</option>
                                                         <option value="PIT">UPB Pitești</option>
+                                                        <option value="UMFCD">UMFCD – Universitatea de Medicină și Farmacie Carol Davila</option>
                                                     </select>
 
                                                                    <select
                                                                         value={affFaculty}
+                                                                        disabled={affCenter === "UMFCD"}
                                                                         onChange={(e) => setAffFaculty(e.target.value)}
                                                                         style={{
                                                                             padding: "8px 10px",
@@ -847,6 +850,7 @@ export default function AccountPage() {
                                                                         }}
                                                                     >
                                                                         <option value="">Selectează facultatea</option>
+                                                                        {affCenter === "UMFCD" && <option value="UMFCD">UMFCD</option>}
 
                                                                         <option value="1. Facultatea de Inginerie Electrică">1. Facultatea de Inginerie Electrică</option>
                                                                         <option value="2. Facultatea de Inginerie Industrială și Robotică">2. Facultatea de Inginerie Industrială și Robotică</option>
