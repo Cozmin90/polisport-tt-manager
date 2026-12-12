@@ -46,6 +46,7 @@ export default function LoginClient() {
 
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
+    const [umfcdRole, setUmfcdRole] = useState("");
     const [hasAmatur, setHasAmatur] = useState(false);
     const [amaturMp, setAmaturMp] = useState("");
 
@@ -69,7 +70,11 @@ export default function LoginClient() {
         const ln = meta.last_name ?? "";
         const dn = meta.display_name ?? `${ln} ${fn}`.trim();
 
-        await supabase.from("players").upsert({
+        const { data: existing, error: existingError } = await supabase.from("players").select("upb_role,upb_center,upb_faculty").eq("id", u.id).maybeSingle();
+        if (existingError) throw existingError;
+        const initialAffiliation = !existing?.upb_role && ["student", "employee"].includes(meta.umfcd_role) ? { upb_role: meta.umfcd_role, upb_center: "UMFCD", upb_faculty: "UMFCD" } : {};
+        const { error: profileError } = await supabase.from("players").upsert({
+            ...initialAffiliation,
             id: u.id,
             first_name: fn || null,
             last_name: ln || null,
@@ -78,6 +83,7 @@ export default function LoginClient() {
             has_amatur_account: !!meta.has_amatur_account,
             amatur_mp: meta.amatur_mp ?? null,
         });
+        if (profileError) throw profileError;
     }
 
     async function doLogin() {
@@ -113,6 +119,7 @@ export default function LoginClient() {
                     display_name: `${firstName} ${lastName}`.trim(),
                     has_amatur_account: hasAmatur,
                     amatur_mp: mp,
+                    umfcd_role: umfcdRole || null,
                     privacy_version: PRIVACY_VERSION,
                     privacy_notice_read: noticeRead,
                     media_consent: mediaConsent,
@@ -181,6 +188,14 @@ export default function LoginClient() {
                             value={firstName}
                             onChange={(e) => setFirstName(e.target.value)}
                         />
+                        <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
+                            Afiliere universitară (UMFCD)
+                            <select style={inputStyle} value={umfcdRole} onChange={(e) => setUmfcdRole(e.target.value)}>
+                                <option value="">Altă afiliere / completez în Contul meu</option>
+                                <option value="student">Student UMFCD</option>
+                                <option value="employee">Profesor / Angajat UMFCD</option>
+                            </select>
+                        </label>
                         <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
                             <input
                                 type="checkbox"
