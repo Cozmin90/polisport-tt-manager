@@ -480,13 +480,13 @@ export default function ChampionshipPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="text-sm font-extrabold uppercase tracking-[0.22em]" style={{ color: "var(--ps-muted)" }}>
-                Campionatul UPB
+                Campionatul UPB+UMFCD
               </div>
               <h1 className="mt-2 text-3xl font-extrabold" style={{ color: "var(--ps-primary)" }}>
                 Clasamente generale
               </h1>
               <p className="mt-2 max-w-3xl text-sm" style={{ color: "var(--ps-muted)" }}>
-                Aici poți vedea clasamentele pe facultăți și individuale, atât overall, cât și pe segmentele stabilite pentru studenți și profesori/angajați.
+                Aici poți vedea clasamentele pe facultăți UPB, UMFCD și individuale, atât overall, cât și pe segmentele stabilite pentru studenți și profesori/angajați.
               </p>
             </div>
 
@@ -574,7 +574,7 @@ export default function ChampionshipPage() {
                     color: "var(--ps-text)",
                   }}
                 >
-                  Clasament facultăți
+                  Clasament facultăți / UMFCD
                 </button>
                 <button
                   onClick={() => setSection("individual")}
@@ -655,7 +655,7 @@ export default function ChampionshipPage() {
                   {section === "faculties" ? "Facultăți" : "Individual"}
                 </div>
                 <h2 className="mt-1 text-2xl font-extrabold" style={{ color: "var(--ps-primary)" }}>
-                  {section === "faculties" ? "Clasament facultăți" : "Clasament individual"}
+                  {section === "faculties" ? "Clasament facultăți / UMFCD" : "Clasament individual"}
                 </h2>
                 <div className="mt-1 text-sm" style={{ color: "var(--ps-muted)" }}>
                   Filtru: {section === "individual" && currentFilter.key.startsWith("employee_")
