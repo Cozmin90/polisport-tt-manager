@@ -574,7 +574,7 @@ export default function ChampionshipPage() {
                     color: "var(--ps-text)",
                   }}
                 >
-                  Clasament facultăți / UMFCD
+                  Clasament Facultati UPB / UMFCD
                 </button>
                 <button
                   onClick={() => setSection("individual")}
@@ -655,7 +655,7 @@ export default function ChampionshipPage() {
                   {section === "faculties" ? "Facultăți" : "Individual"}
                 </div>
                 <h2 className="mt-1 text-2xl font-extrabold" style={{ color: "var(--ps-primary)" }}>
-                  {section === "faculties" ? "Clasament facultăți / UMFCD" : "Clasament individual"}
+                  {section === "faculties" ? "Clasament Facultati UPB / UMFCD" : "Clasament individual"}
                 </h2>
                 <div className="mt-1 text-sm" style={{ color: "var(--ps-muted)" }}>
                   Filtru: {section === "individual" && currentFilter.key.startsWith("employee_")
