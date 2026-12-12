@@ -100,6 +100,7 @@ function getFacultyShort(raw?: string | null): string {
 
 function getAffiliationLabel(p: Pick<PlayerRow, "upb_role" | "upb_center" | "upb_faculty" | "upb_partner_name">): string {
     if (!p?.upb_role) return "—";
+    if (p.upb_center === "UMFCD") return "UMFCD";
 
     if (p.upb_role === "guest") return "Invitat UPB";
 
